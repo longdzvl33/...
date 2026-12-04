@@ -148,7 +148,7 @@ local function makeDraggableButton(button, onTap)
 	end)
 end
 
--- 5. CHỌN Ô 2 MỘT LẦN + TELE LIÊN TỤC + GIỮ F 2 GIÂY (KHÔNG KHÓA Ô 2)
+-- 5. KIỂM TRA Ô 2: ĐANG Ở Ô 2 THÌ LÀM TIẾP, CHƯA Ở Ô 2 THÌ ẤN Ô 2 MỘT LẦN
 local actionToken = 0
 local isTeleActive = false
 
@@ -164,32 +164,51 @@ local function stopTeleporting()
 	sendKey(false, SKILL_KEY, false)
 end
 
-local function selectSlot2Once()
+local function selectSlot2IfNeeded()
 	local character = LocalPlayer.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local backpack = LocalPlayer:FindFirstChild("Backpack")
 
-	if humanoid and backpack then
-		local tools = {}
+	if not character or not humanoid then return end
+
+	local equipped = character:FindFirstChildOfClass("Tool")
+	local tools = {}
+
+	if backpack then
 		for _, item in ipairs(backpack:GetChildren()) do
 			if item:IsA("Tool") then
 				table.insert(tools, item)
 			end
 		end
+	end
 
-		if character then
-			local equipped = character:FindFirstChildOfClass("Tool")
-			if equipped and not table.find(tools, equipped) then
-				table.insert(tools, SLOT_INDEX, equipped)
+	-- Xác định món nào thuộc ô số 2
+	local slot2Tool = nil
+	if equipped and not backpack then
+		slot2Tool = equipped
+	elseif equipped then
+		local tempList = {}
+		for _, item in ipairs(backpack:GetChildren()) do
+			if item:IsA("Tool") then
+				table.insert(tempList, item)
 			end
 		end
+		table.insert(tempList, SLOT_INDEX, equipped)
+		slot2Tool = tempList[SLOT_INDEX]
+	else
+		slot2Tool = tools[SLOT_INDEX]
+	end
 
-		local targetTool = tools[SLOT_INDEX]
-		if targetTool and targetTool.Parent ~= character then
-			pcall(function()
-				humanoid:EquipTool(targetTool)
-			end)
-		end
+	-- Nếu đang cầm sẵn đúng vũ khí ở ô số 2 rồi thì bỏ qua, làm hành động tiếp theo luôn
+	if slot2Tool and equipped == slot2Tool then
+		return
+	end
+
+	-- Nếu chưa ở ô số 2 thì ấn/chọn ô 2 một lần
+	if slot2Tool and slot2Tool.Parent ~= character then
+		pcall(function()
+			humanoid:EquipTool(slot2Tool)
+		end)
 	end
 
 	sendKey(true, Enum.KeyCode.Two, false)
@@ -217,8 +236,8 @@ local function startTargetCombo(targetPlayer)
 	local myToken = actionToken
 	isTeleActive = true
 
-	-- Bước 1: Chỉ chọn vào ô số 2 một lần và bắt đầu tele liên tục
-	selectSlot2Once()
+	-- Nếu đang ở ô 2 thì làm tiếp luôn, không ở thì mới ấn ô 2 một lần
+	selectSlot2IfNeeded()
 
 	local preHoldStart = os.clock()
 	while (os.clock() - preHoldStart) < TELE_BEFORE_HOLD_TIME do
@@ -230,7 +249,6 @@ local function startTargetCombo(targetPlayer)
 		RunService.RenderStepped:Wait()
 	end
 
-	-- Bước 2: Ngay lập tức giữ F trong 2 giây (không ép giữ ở ô 2 để bạn tự do đổi ô khác)
 	sendKey(true, SKILL_KEY, false)
 
 	local holdStart = os.clock()
@@ -250,7 +268,6 @@ local function startTargetCombo(targetPlayer)
 		RunService.RenderStepped:Wait()
 	end
 
-	-- Nhả phím F sau 2 giây và tiếp tục tele liên tục cho đến khi ấn nút Dừng
 	sendKey(false, SKILL_KEY, false)
 
 	while isTeleActive and myToken == actionToken do
