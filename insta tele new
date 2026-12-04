@@ -1,0 +1,325 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local VirtualInputManager = game:GetService("VirtualInputManager")
+
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+-- CẤU HÌNH
+local SLOT_INDEX = 2 -- Ô số 2
+local SKILL_KEY = Enum.KeyCode.F -- Chiêu F
+local TELE_BEFORE_HOLD_TIME = 0.25 -- Thời gian tele liên tục trước khi bắt đầu giữ F (giây)
+local HOLD_F_DURATION = 2.0 -- Giữ F trong 2 giây
+local TELE_OFFSET_DISTANCE = 3
+local FOLLOW_HEIGHT_OFFSET = 2
+
+local oldGui = PlayerGui:FindFirstChild("PlayerListMenuGui")
+if oldGui then oldGui:Destroy() end
+
+-- 1. SCREENGUI
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "PlayerListMenuGui"
+screenGui.ResetOnSpawn = false
+screenGui.IgnoreGuiInset = true
+screenGui.DisplayOrder = 100
+screenGui.Enabled = true
+screenGui.Parent = PlayerGui
+
+-- 2. BẢNG MENU DANH SÁCH NGƯỜI CHƠI
+local mainFrame = Instance.new("Frame")
+mainFrame.Name = "MainMenu"
+mainFrame.Size = UDim2.new(0, 260, 0, 340)
+mainFrame.Position = UDim2.new(0, 80, 0.5, -170)
+mainFrame.BackgroundColor3 = Color3.fromRGB(24, 27, 33)
+mainFrame.BorderSizePixel = 0
+mainFrame.Visible = true
+mainFrame.Parent = screenGui
+Instance.new("UICorner", mainFrame).CornerRadius = UDim.new(0, 12)
+
+local titleLabel = Instance.new("TextLabel")
+titleLabel.Size = UDim2.new(1, -20, 0, 36)
+titleLabel.Position = UDim2.new(0, 10, 0, 6)
+titleLabel.BackgroundTransparency = 1
+titleLabel.Text = "DANH SÁCH NGƯỜI CHƠI"
+titleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+titleLabel.Font = Enum.Font.GothamBold
+titleLabel.TextSize = 14
+titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+titleLabel.Parent = mainFrame
+
+local scrollingFrame = Instance.new("ScrollingFrame")
+scrollingFrame.Size = UDim2.new(1, -20, 1, -96)
+scrollingFrame.Position = UDim2.new(0, 10, 0, 46)
+scrollingFrame.BackgroundColor3 = Color3.fromRGB(16, 18, 22)
+scrollingFrame.BorderSizePixel = 0
+scrollingFrame.ScrollBarThickness = 5
+scrollingFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
+scrollingFrame.AutomaticCanvasSize = Enum.AutomaticSize.Y
+scrollingFrame.Parent = mainFrame
+Instance.new("UICorner", scrollingFrame).CornerRadius = UDim.new(0, 8)
+
+local uiListLayout = Instance.new("UIListLayout")
+uiListLayout.Padding = UDim.new(0, 6)
+uiListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+uiListLayout.Parent = scrollingFrame
+
+local listPadding = Instance.new("UIPadding")
+listPadding.PaddingTop = UDim.new(0, 6)
+listPadding.PaddingBottom = UDim.new(0, 6)
+listPadding.PaddingLeft = UDim.new(0, 6)
+listPadding.PaddingRight = UDim.new(0, 6)
+listPadding.Parent = scrollingFrame
+
+local reloadButton = Instance.new("TextButton")
+reloadButton.Size = UDim2.new(0.47, 0, 0, 36)
+reloadButton.Position = UDim2.new(0, 10, 1, -44)
+reloadButton.BackgroundColor3 = Color3.fromRGB(37, 99, 235)
+reloadButton.Text = "Tải lại"
+reloadButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+reloadButton.Font = Enum.Font.GothamBold
+reloadButton.TextSize = 13
+reloadButton.Parent = mainFrame
+Instance.new("UICorner", reloadButton).CornerRadius = UDim.new(0, 8)
+
+local hideButton = Instance.new("TextButton")
+hideButton.Size = UDim2.new(0.47, 0, 0, 36)
+hideButton.Position = UDim2.new(0.53, -10, 1, -44)
+hideButton.BackgroundColor3 = Color3.fromRGB(220, 38, 38)
+hideButton.Text = "Ẩn"
+hideButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+hideButton.Font = Enum.Font.GothamBold
+hideButton.TextSize = 13
+hideButton.Parent = mainFrame
+Instance.new("UICorner", hideButton).CornerRadius = UDim.new(0, 8)
+
+-- 3. NÚT TRÒN KÉO THẢ ĐỂ HIỆN LẠI MENU
+local showCircleButton = Instance.new("TextButton")
+showCircleButton.Size = UDim2.new(0, 54, 0, 54)
+showCircleButton.Position = UDim2.new(0, 20, 0.5, -27)
+showCircleButton.BackgroundColor3 = Color3.fromRGB(22, 163, 74)
+showCircleButton.Text = "Hiện"
+showCircleButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+showCircleButton.Font = Enum.Font.GothamBold
+showCircleButton.TextSize = 14
+showCircleButton.Visible = false
+showCircleButton.Parent = screenGui
+Instance.new("UICorner", showCircleButton).CornerRadius = UDim.new(1, 0)
+
+-- 4. NÚT MÀU ĐỎ "DỪNG" TRÊN MÀN HÌNH
+local stopButton = Instance.new("TextButton")
+stopButton.Size = UDim2.new(0, 96, 0, 42)
+stopButton.Position = UDim2.new(0.5, -48, 0.12, 0)
+stopButton.BackgroundColor3 = Color3.fromRGB(220, 38, 38)
+stopButton.Text = "Dừng"
+stopButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+stopButton.Font = Enum.Font.GothamBold
+stopButton.TextSize = 15
+stopButton.Parent = screenGui
+Instance.new("UICorner", stopButton).CornerRadius = UDim.new(0, 10)
+
+local function makeDraggableButton(button, onTap)
+	local dragging, moved = false, false
+	local dragStart, startPos = Vector2.zero, button.Position
+
+	button.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging, moved = true, false
+			dragStart = Vector2.new(input.Position.X, input.Position.Y)
+			startPos = button.Position
+		end
+	end)
+
+	UserInputService.InputChanged:Connect(function(input)
+		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			local delta = Vector2.new(input.Position.X, input.Position.Y) - dragStart
+			if delta.Magnitude > 6 then moved = true end
+			if moved then
+				button.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+			end
+		end
+	end)
+
+	UserInputService.InputEnded:Connect(function(input)
+		if dragging and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
+			dragging = false
+			if not moved and onTap then onTap() end
+		end
+	end)
+end
+
+-- 5. CHỌN Ô 2 MỘT LẦN + TELE LIÊN TỤC + GIỮ F 2 GIÂY (KHÔNG KHÓA Ô 2)
+local actionToken = 0
+local isTeleActive = false
+
+local function sendKey(isDown, keyCode, isRepeat)
+	pcall(function()
+		VirtualInputManager:SendKeyEvent(isDown, keyCode, isRepeat == true, game)
+	end)
+end
+
+local function stopTeleporting()
+	actionToken += 1
+	isTeleActive = false
+	sendKey(false, SKILL_KEY, false)
+end
+
+local function selectSlot2Once()
+	local character = LocalPlayer.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local backpack = LocalPlayer:FindFirstChild("Backpack")
+
+	if humanoid and backpack then
+		local tools = {}
+		for _, item in ipairs(backpack:GetChildren()) do
+			if item:IsA("Tool") then
+				table.insert(tools, item)
+			end
+		end
+
+		if character then
+			local equipped = character:FindFirstChildOfClass("Tool")
+			if equipped and not table.find(tools, equipped) then
+				table.insert(tools, SLOT_INDEX, equipped)
+			end
+		end
+
+		local targetTool = tools[SLOT_INDEX]
+		if targetTool and targetTool.Parent ~= character then
+			pcall(function()
+				humanoid:EquipTool(targetTool)
+			end)
+		end
+	end
+
+	sendKey(true, Enum.KeyCode.Two, false)
+	task.wait(0.03)
+	sendKey(false, Enum.KeyCode.Two, false)
+end
+
+local function teleportStepToPlayer(targetPlayer)
+	if not targetPlayer or not targetPlayer.Parent then return end
+	local myRoot = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+	local targetRoot = targetPlayer.Character and targetPlayer.Character:FindFirstChild("HumanoidRootPart")
+
+	if myRoot and targetRoot then
+		local targetPos = targetRoot.Position
+		local followPos = targetPos - (targetRoot.CFrame.LookVector * TELE_OFFSET_DISTANCE) + Vector3.new(0, FOLLOW_HEIGHT_OFFSET, 0)
+		myRoot.AssemblyLinearVelocity = Vector3.zero
+		myRoot.CFrame = CFrame.lookAt(followPos, Vector3.new(targetPos.X, followPos.Y, targetPos.Z))
+	end
+end
+
+local function startTargetCombo(targetPlayer)
+	if not targetPlayer or targetPlayer == LocalPlayer then return end
+
+	actionToken += 1
+	local myToken = actionToken
+	isTeleActive = true
+
+	-- Bước 1: Chỉ chọn vào ô số 2 một lần và bắt đầu tele liên tục
+	selectSlot2Once()
+
+	local preHoldStart = os.clock()
+	while (os.clock() - preHoldStart) < TELE_BEFORE_HOLD_TIME do
+		if myToken ~= actionToken or not isTeleActive then
+			sendKey(false, SKILL_KEY, false)
+			return
+		end
+		teleportStepToPlayer(targetPlayer)
+		RunService.RenderStepped:Wait()
+	end
+
+	-- Bước 2: Ngay lập tức giữ F trong 2 giây (không ép giữ ở ô 2 để bạn tự do đổi ô khác)
+	sendKey(true, SKILL_KEY, false)
+
+	local holdStart = os.clock()
+	local lastRepeat = os.clock()
+	while (os.clock() - holdStart) < HOLD_F_DURATION do
+		if myToken ~= actionToken or not isTeleActive then
+			sendKey(false, SKILL_KEY, false)
+			return
+		end
+
+		teleportStepToPlayer(targetPlayer)
+
+		if (os.clock() - lastRepeat) >= 0.05 then
+			sendKey(true, SKILL_KEY, true)
+			lastRepeat = os.clock()
+		end
+		RunService.RenderStepped:Wait()
+	end
+
+	-- Nhả phím F sau 2 giây và tiếp tục tele liên tục cho đến khi ấn nút Dừng
+	sendKey(false, SKILL_KEY, false)
+
+	while isTeleActive and myToken == actionToken do
+		teleportStepToPlayer(targetPlayer)
+		RunService.RenderStepped:Wait()
+	end
+end
+
+-- 6. TẢI LẠI DANH SÁCH NGƯỜI CHƠI
+local function refreshPlayerList()
+	for _, child in ipairs(scrollingFrame:GetChildren()) do
+		if child:IsA("TextButton") then child:Destroy() end
+	end
+
+	local playerList = Players:GetPlayers()
+	titleLabel.Text = "NGƯỜI CHƠI (" .. #playerList .. ")"
+
+	for _, player in ipairs(playerList) do
+		local btn = Instance.new("TextButton")
+		btn.Name = player.Name
+		btn.Size = UDim2.new(1, 0, 0, 36)
+		btn.BackgroundColor3 = Color3.fromRGB(34, 38, 46)
+		btn.BorderSizePixel = 0
+		btn.TextColor3 = (player == LocalPlayer) and Color3.fromRGB(250, 204, 21) or Color3.fromRGB(245, 245, 245)
+		btn.Font = Enum.Font.GothamMedium
+		btn.TextSize = 13
+		btn.TextXAlignment = Enum.TextXAlignment.Left
+		btn.TextTruncate = Enum.TextTruncate.AtEnd
+		btn.Parent = scrollingFrame
+		Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+
+		local btnPad = Instance.new("UIPadding")
+		btnPad.PaddingLeft = UDim.new(0, 10)
+		btnPad.PaddingRight = UDim.new(0, 10)
+		btnPad.Parent = btn
+
+		local displayText = (player.DisplayName ~= player.Name) and (player.DisplayName .. " (@" .. player.Name .. ")") or player.Name
+		if player == LocalPlayer then displayText = displayText .. " [Bạn]" end
+		btn.Text = displayText
+
+		btn.MouseButton1Click:Connect(function()
+			if player == LocalPlayer then return end
+			task.spawn(function() startTargetCombo(player) end)
+			btn.BackgroundColor3 = Color3.fromRGB(22, 163, 74)
+			task.wait(0.25)
+			if btn.Parent then btn.BackgroundColor3 = Color3.fromRGB(34, 38, 46) end
+		end)
+	end
+end
+
+reloadButton.MouseButton1Click:Connect(function()
+	refreshPlayerList()
+	reloadButton.Text = "Đã tải!"
+	task.wait(0.4)
+	reloadButton.Text = "Tải lại"
+end)
+
+hideButton.MouseButton1Click:Connect(function()
+	mainFrame.Visible = false
+	showCircleButton.Visible = true
+end)
+
+makeDraggableButton(showCircleButton, function()
+	showCircleButton.Visible = false
+	mainFrame.Visible = true
+end)
+
+makeDraggableButton(stopButton, function()
+	stopTeleporting()
+end)
+
+refreshPlayerList()
