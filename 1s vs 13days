@@ -1,0 +1,13 @@
+1ocal Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local targetPos = Vector3.new(33.2, 8.3, 174.6)
+
+RunService.RenderStepped:Connect(function()
+	local character = player.Character
+	local rootPart = character and character:FindFirstChild("HumanoidRootPart")
+	if rootPart then
+		rootPart.CFrame = CFrame.new(targetPos)
+	end
+end)
