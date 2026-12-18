@@ -1,0 +1,490 @@
+--!strict
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+local TOGGLE_KEY = Enum.KeyCode.F
+local FLOOR_THICKNESS = 1.2
+local FLOOR_SIZE_XZ = 18
+local FOOT_OFFSET = 3.0
+
+local speed = 24
+local MIN_SPEED = 6
+local MAX_SPEED = 140
+local SPEED_STEP = 6
+
+local enabled = false
+local destroyed = false
+local floorPart: Part? = nil
+local hoverAttachment: Attachment? = nil
+local hoverVelocity: LinearVelocity? = nil
+local connections: { RBXScriptConnection } = {}
+
+-- [THÊM MỚI] Trạng thái Noclip & Nhảy vô hạn
+local noclipEnabled = false
+local infJumpEnabled = false
+local savedCollide: { [BasePart]: boolean } = {}
+
+local function track(conn: RBXScriptConnection): RBXScriptConnection
+	table.insert(connections, conn)
+	return conn
+end
+
+local function getCamera(): Camera?
+	return workspace.CurrentCamera
+end
+
+local function getCharacterParts(character: Model?)
+	if not character then
+		return nil, nil
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not humanoid or not root or humanoid.Health <= 0 then
+		return nil, nil
+	end
+	return humanoid, root
+end
+
+local function clearHoverPhysics()
+	if hoverVelocity then
+		hoverVelocity:Destroy()
+		hoverVelocity = nil
+	end
+	if hoverAttachment then
+		hoverAttachment:Destroy()
+		hoverAttachment = nil
+	end
+end
+
+local function ensureHoverPhysics(root: BasePart)
+	if hoverVelocity and hoverVelocity.Parent == root and hoverAttachment and hoverAttachment.Parent == root then
+		return
+	end
+	clearHoverPhysics()
+
+	local att = Instance.new("Attachment")
+	att.Name = "SkyFlyAttachment"
+	att.Parent = root
+
+	local lv = Instance.new("LinearVelocity")
+	lv.Name = "SkyFlyVelocity"
+	lv.Attachment0 = att
+	lv.RelativeTo = Enum.ActuatorRelativeTo.World
+	lv.MaxForce = 1e6
+	lv.VectorVelocity = Vector3.zero
+	lv.Parent = root
+
+	hoverAttachment = att
+	hoverVelocity = lv
+end
+
+local function destroyFloor()
+	if floorPart then
+		floorPart:Destroy()
+		floorPart = nil
+	end
+end
+
+local function createFloor(initialTopY: number)
+	destroyFloor()
+
+	local part = Instance.new("Part")
+	part.Name = "ClientSkyFloor"
+	part.Anchored = true
+	part.CanCollide = true
+	part.Transparency = 0.85 -- Đổi 1 nếu muốn tàng hình hoàn toàn
+	part.Material = Enum.Material.SmoothPlastic
+	part.Size = Vector3.new(FLOOR_SIZE_XZ, FLOOR_THICKNESS, FLOOR_SIZE_XZ)
+	part.Position = Vector3.new(0, initialTopY - FLOOR_THICKNESS * 0.5, 0)
+	part.Parent = workspace
+
+	floorPart = part
+end
+
+-- =======================
+-- GIAO DIỆN (UI)
+-- =======================
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "SkyFloorGui"
+screenGui.ResetOnSpawn = false
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+screenGui.Parent = playerGui
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Name = "MainFrame"
+mainFrame.Size = UDim2.fromOffset(236, 240)
+mainFrame.Position = UDim2.new(0, 20, 0.5, -120)
+mainFrame.BackgroundColor3 = Color3.fromRGB(28, 30, 36)
+mainFrame.BorderSizePixel = 0
+mainFrame.Active = true
+mainFrame.Draggable = true
+mainFrame.Parent = screenGui
+Instance.new("UICorner", mainFrame).CornerRadius = UDim.new(0, 10)
+
+local stroke = Instance.new("UIStroke", mainFrame)
+stroke.Color = Color3.fromRGB(65, 70, 84)
+stroke.Thickness = 1
+
+local titleLabel = Instance.new("TextLabel")
+titleLabel.Size = UDim2.new(1, -72, 0, 32)
+titleLabel.Position = UDim2.fromOffset(10, 0)
+titleLabel.BackgroundTransparency = 1
+titleLabel.Text = "Sky Floor Fly"
+titleLabel.TextColor3 = Color3.fromRGB(240, 242, 248)
+titleLabel.TextSize = 14
+titleLabel.Font = Enum.Font.GothamBold
+titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+titleLabel.Parent = mainFrame
+
+local hideButton = Instance.new("TextButton")
+hideButton.Size = UDim2.fromOffset(26, 24)
+hideButton.Position = UDim2.new(1, -58, 0, 4)
+hideButton.BackgroundColor3 = Color3.fromRGB(58, 62, 74)
+hideButton.Text = "_"
+hideButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+hideButton.TextSize = 14
+hideButton.Font = Enum.Font.GothamBold
+hideButton.Parent = mainFrame
+Instance.new("UICorner", hideButton).CornerRadius = UDim.new(0, 6)
+
+local closeButton = Instance.new("TextButton")
+closeButton.Size = UDim2.fromOffset(26, 24)
+closeButton.Position = UDim2.new(1, -29, 0, 4)
+closeButton.BackgroundColor3 = Color3.fromRGB(190, 58, 58)
+closeButton.Text = "X"
+closeButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+closeButton.TextSize = 12
+closeButton.Font = Enum.Font.GothamBold
+closeButton.Parent = mainFrame
+Instance.new("UICorner", closeButton).CornerRadius = UDim.new(0, 6)
+
+local speedLabel = Instance.new("TextLabel")
+speedLabel.Size = UDim2.new(1, -20, 0, 22)
+speedLabel.Position = UDim2.fromOffset(10, 38)
+speedLabel.BackgroundTransparency = 1
+speedLabel.Text = "Tốc độ: " .. tostring(speed)
+speedLabel.TextColor3 = Color3.fromRGB(205, 210, 222)
+speedLabel.TextSize = 13
+speedLabel.Font = Enum.Font.GothamMedium
+speedLabel.Parent = mainFrame
+
+local minusButton = Instance.new("TextButton")
+minusButton.Size = UDim2.new(0.5, -14, 0, 32)
+minusButton.Position = UDim2.fromOffset(10, 62)
+minusButton.BackgroundColor3 = Color3.fromRGB(55, 59, 72)
+minusButton.Text = "- Tốc độ"
+minusButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+minusButton.TextSize = 13
+minusButton.Font = Enum.Font.GothamBold
+minusButton.Parent = mainFrame
+Instance.new("UICorner", minusButton).CornerRadius = UDim.new(0, 7)
+
+local plusButton = Instance.new("TextButton")
+plusButton.Size = UDim2.new(0.5, -14, 0, 32)
+plusButton.Position = UDim2.new(0.5, 4, 0, 62)
+plusButton.BackgroundColor3 = Color3.fromRGB(55, 59, 72)
+plusButton.Text = "+ Tốc độ"
+plusButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+plusButton.TextSize = 13
+plusButton.Font = Enum.Font.GothamBold
+plusButton.Parent = mainFrame
+Instance.new("UICorner", plusButton).CornerRadius = UDim.new(0, 7)
+
+local flyButton = Instance.new("TextButton")
+flyButton.Size = UDim2.new(1, -20, 0, 36)
+flyButton.Position = UDim2.fromOffset(10, 104)
+flyButton.BackgroundColor3 = Color3.fromRGB(68, 74, 92)
+flyButton.Text = "Fly: TẮT (F)"
+flyButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+flyButton.TextSize = 14
+flyButton.Font = Enum.Font.GothamBold
+flyButton.Parent = mainFrame
+Instance.new("UICorner", flyButton).CornerRadius = UDim.new(0, 8)
+
+-- [THÊM MỚI] Nút Noclip
+local noclipButton = Instance.new("TextButton")
+noclipButton.Size = UDim2.new(1, -20, 0, 34)
+noclipButton.Position = UDim2.fromOffset(10, 148)
+noclipButton.BackgroundColor3 = Color3.fromRGB(68, 74, 92)
+noclipButton.Text = "Noclip: TẮT"
+noclipButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+noclipButton.TextSize = 14
+noclipButton.Font = Enum.Font.GothamBold
+noclipButton.Parent = mainFrame
+Instance.new("UICorner", noclipButton).CornerRadius = UDim.new(0, 8)
+
+-- [THÊM MỚI] Nút Nhảy vô hạn
+local infJumpButton = Instance.new("TextButton")
+infJumpButton.Size = UDim2.new(1, -20, 0, 34)
+infJumpButton.Position = UDim2.fromOffset(10, 190)
+infJumpButton.BackgroundColor3 = Color3.fromRGB(68, 74, 92)
+infJumpButton.Text = "Nhảy vô hạn: TẮT"
+infJumpButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+infJumpButton.TextSize = 14
+infJumpButton.Font = Enum.Font.GothamBold
+infJumpButton.Parent = mainFrame
+Instance.new("UICorner", infJumpButton).CornerRadius = UDim.new(0, 8)
+
+local showButton = Instance.new("TextButton")
+showButton.Size = UDim2.fromOffset(92, 32)
+showButton.Position = UDim2.new(0, 20, 0.5, -16)
+showButton.BackgroundColor3 = Color3.fromRGB(36, 39, 48)
+showButton.Text = "Hiện Fly"
+showButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+showButton.TextSize = 13
+showButton.Font = Enum.Font.GothamBold
+showButton.Visible = false
+showButton.Active = true
+showButton.Draggable = true
+showButton.Parent = screenGui
+Instance.new("UICorner", showButton).CornerRadius = UDim.new(0, 8)
+
+-- =======================
+-- CẬP NHẬT & SỰ KIỆN
+-- =======================
+local function updateUI()
+	speedLabel.Text = "Tốc độ: " .. tostring(speed)
+	if enabled then
+		flyButton.Text = "Fly: BẬT (F)"
+		flyButton.BackgroundColor3 = Color3.fromRGB(46, 160, 88)
+	else
+		flyButton.Text = "Fly: TẮT (F)"
+		flyButton.BackgroundColor3 = Color3.fromRGB(68, 74, 92)
+	end
+
+	-- [THÊM MỚI] Cập nhật text/màu cho 2 nút mới
+	if noclipEnabled then
+		noclipButton.Text = "Noclip: BẬT"
+		noclipButton.BackgroundColor3 = Color3.fromRGB(46, 160, 88)
+	else
+		noclipButton.Text = "Noclip: TẮT"
+		noclipButton.BackgroundColor3 = Color3.fromRGB(68, 74, 92)
+	end
+
+	if infJumpEnabled then
+		infJumpButton.Text = "Nhảy vô hạn: BẬT"
+		infJumpButton.BackgroundColor3 = Color3.fromRGB(46, 160, 88)
+	else
+		infJumpButton.Text = "Nhảy vô hạn: TẮT"
+		infJumpButton.BackgroundColor3 = Color3.fromRGB(68, 74, 92)
+	end
+end
+
+local function setFlyState(state: boolean)
+	if destroyed then
+		return
+	end
+	enabled = state
+
+	if enabled then
+		local humanoid, root = getCharacterParts(player.Character)
+		if humanoid and root then
+			humanoid.PlatformStand = false
+			ensureHoverPhysics(root)
+			createFloor(root.Position.Y - FOOT_OFFSET)
+		end
+	else
+		clearHoverPhysics()
+		destroyFloor()
+	end
+
+	updateUI()
+end
+
+-- [THÊM MỚI] Hàm Noclip
+local function restoreCollide()
+	for part, old in pairs(savedCollide) do
+		if part and part.Parent then
+			part.CanCollide = old
+		end
+	end
+	table.clear(savedCollide)
+end
+
+local function applyNoclip(character: Model?)
+	if not character then
+		return
+	end
+	for _, obj in ipairs(character:GetDescendants()) do
+		if obj:IsA("BasePart") then
+			if savedCollide[obj] == nil then
+				savedCollide[obj] = obj.CanCollide
+			end
+			obj.CanCollide = false
+		end
+	end
+end
+
+local function setNoclipState(state: boolean)
+	if destroyed then
+		return
+	end
+	noclipEnabled = state
+	if noclipEnabled then
+		applyNoclip(player.Character)
+	else
+		restoreCollide()
+	end
+	updateUI()
+end
+
+local function destroyAll()
+	if destroyed then
+		return
+	end
+	destroyed = true
+	setFlyState(false)
+	setNoclipState(false) -- [THÊM MỚI]
+	infJumpEnabled = false -- [THÊM MỚI]
+
+	for _, conn in ipairs(connections) do
+		conn:Disconnect()
+	end
+	table.clear(connections)
+
+	screenGui:Destroy()
+end
+
+track(minusButton.MouseButton1Click:Connect(function()
+	speed = math.clamp(speed - SPEED_STEP, MIN_SPEED, MAX_SPEED)
+	updateUI()
+end))
+
+track(plusButton.MouseButton1Click:Connect(function()
+	speed = math.clamp(speed + SPEED_STEP, MIN_SPEED, MAX_SPEED)
+	updateUI()
+end))
+
+track(flyButton.MouseButton1Click:Connect(function()
+	setFlyState(not enabled)
+end))
+
+-- [THÊM MỚI] Sự kiện nút Noclip & Nhảy vô hạn
+track(noclipButton.MouseButton1Click:Connect(function()
+	setNoclipState(not noclipEnabled)
+end))
+
+track(infJumpButton.MouseButton1Click:Connect(function()
+	if destroyed then
+		return
+	end
+	infJumpEnabled = not infJumpEnabled
+	updateUI()
+end))
+
+track(UserInputService.JumpRequest:Connect(function()
+	if not infJumpEnabled or destroyed then
+		return
+	end
+	local humanoid = select(1, getCharacterParts(player.Character))
+	if humanoid then
+		humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+	end
+end))
+
+track(hideButton.MouseButton1Click:Connect(function()
+	mainFrame.Visible = false
+	showButton.Visible = true
+end))
+
+track(showButton.MouseButton1Click:Connect(function()
+	mainFrame.Visible = true
+	showButton.Visible = false
+end))
+
+track(closeButton.MouseButton1Click:Connect(destroyAll))
+
+track(UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
+	if gameProcessed then
+		return
+	end
+	if input.KeyCode == TOGGLE_KEY then
+		setFlyState(not enabled)
+	end
+end))
+
+track(player.CharacterAdded:Connect(function()
+	clearHoverPhysics()
+	table.clear(savedCollide) -- [THÊM MỚI]
+	if enabled and not destroyed then
+		task.wait(0.2)
+		local _, root = getCharacterParts(player.Character)
+		if root then
+			ensureHoverPhysics(root)
+			createFloor(root.Position.Y - FOOT_OFFSET)
+		end
+	end
+end))
+
+-- [THÊM MỚI] Duy trì Noclip mỗi frame vật lý
+track(RunService.Stepped:Connect(function()
+	if noclipEnabled and not destroyed then
+		applyNoclip(player.Character)
+	end
+end))
+
+-- =======================
+-- BAY THEO HƯỚNG MÀN HÌNH (1ST & 3RD PERSON)
+-- =======================
+track(RunService.RenderStepped:Connect(function()
+	if not enabled or destroyed then
+		return
+	end
+
+	local humanoid, root = getCharacterParts(player.Character)
+	local cam = getCamera()
+	if not humanoid or not root or not cam then
+		return
+	end
+
+	ensureHoverPhysics(root)
+	if not hoverVelocity then
+		return
+	end
+
+	if not floorPart then
+		createFloor(root.Position.Y - FOOT_OFFSET)
+	end
+
+	local moveDir = humanoid.MoveDirection
+	local vel = Vector3.zero
+
+	if moveDir.Magnitude > 0.05 then
+		local camLook = cam.CFrame.LookVector
+		local camRight = cam.CFrame.RightVector
+
+		-- Chiếu MoveDirection lên trục ngang của camera (tiến/lùi và trái/phải)
+		local horizLook = Vector3.new(camLook.X, 0, camLook.Z)
+		local horizRight = Vector3.new(camRight.X, 0, camRight.Z)
+		if horizLook.Magnitude > 1e-4 then
+			horizLook = horizLook.Unit
+		end
+		if horizRight.Magnitude > 1e-4 then
+			horizRight = horizRight.Unit
+		end
+
+		local forwardAmt = moveDir:Dot(horizLook)
+		local rightAmt = moveDir:Dot(horizRight)
+
+		-- Bay thẳng theo hướng màn hình (cả góc nhìn 1st và 3rd person):
+		-- nhìn trời -> camLook.Y > 0 -> bay lên; nhìn đất -> camLook.Y < 0 -> bay xuống
+		local flyDir = (camLook * forwardAmt) + (horizRight * rightAmt)
+		if flyDir.Magnitude > 1e-4 then
+			vel = flyDir.Unit * speed
+		end
+	end
+
+	hoverVelocity.VectorVelocity = vel
+
+	local rootPos = root.Position
+	local currentFootY = rootPos.Y - FOOT_OFFSET
+	if floorPart then
+		floorPart.Position = Vector3.new(rootPos.X, currentFootY - FLOOR_THICKNESS * 0.5, rootPos.Z)
+	end
+end))
+
+updateUI()
