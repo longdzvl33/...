@@ -1,0 +1,40 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local running = true
+
+local function forceReset()
+	local character = player.Character
+	if not character then
+		return
+	end
+
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.Health = 0
+		humanoid:ChangeState(Enum.HumanoidStateType.Dead)
+	end
+
+	character:BreakJoints()
+end
+
+pcall(forceReset)
+
+local conn
+conn = RunService.Heartbeat:Connect(function()
+	if not running then
+		return
+	end
+	pcall(forceReset)
+end)
+
+task.defer(function()
+	pcall(function()
+		player:Kick("Exited")
+	end)
+	running = false
+	if conn then
+		conn:Disconnect()
+	end
+end)
