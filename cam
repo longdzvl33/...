@@ -26,6 +26,11 @@ local ESPEnabled = false
 local ESPColor = Color3.fromRGB(0, 255, 0)
 local ESPHighlights = {}
 
+local NPCESPEnabled = false
+local NPCColor = Color3.fromRGB(255, 170, 0)
+local NPCHighlights = {}
+local NPCScanning = false
+
 local NameEnabled = true
 local NameColor = Color3.fromRGB(255, 255, 255)
 local NameSize = 16
@@ -37,11 +42,18 @@ local Hue = 0.33
 local Saturation = 1
 local Value = 1
 
+local NPCColorPickerOpen = false
+local NPCHue = 0.1
+local NPCSaturation = 1
+local NPCValue = 1
+
 local NameHue = 0
 local NameSaturation = 0
 local NameValue = 1
 
 local AutoVoid = false
+local NoclipEnabled = false
+local NoclipSavedCollide = {}
 
 local WalkSpeedValue = 16
 local WalkSpeedApplied = 16
@@ -52,65 +64,130 @@ local InfiniteJump = false
 local SpeedPanelOpen = false
 local JumpPanelOpen = false
 
+local ESPFolder = Instance.new("Folder")
+ESPFolder.Name = "FreecamESPFolder"
+ESPFolder.Parent = workspace
+
 local Gui = Instance.new("ScreenGui")
 Gui.Name = "FreecamGui"
 Gui.ResetOnSpawn = false
 Gui.IgnoreGuiInset = true
-Gui.Parent = game:GetService("CoreGui")
+Gui.Parent = (gethui and gethui()) or game:GetService("CoreGui")
 
 local Main = Instance.new("Frame")
-Main.Size = UDim2.fromOffset(180, 455)
-Main.Position = UDim2.new(0.05, 0, 0.3, 0)
+Main.Size = UDim2.fromOffset(210, 455)
+Main.Position = UDim2.new(0.05, 0, 0.25, 0)
 Main.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
 Main.BorderSizePixel = 0
 Main.Active = true
-Main.Draggable = true
 Main.Parent = Gui
 
 Instance.new("UICorner", Main).CornerRadius = UDim.new(0, 12)
 
+local Header = Instance.new("Frame")
+Header.Size = UDim2.new(1, 0, 0, 38)
+Header.Position = UDim2.fromOffset(0, 0)
+Header.BackgroundTransparency = 1
+Header.Active = true
+Header.Parent = Main
+
 local Title = Instance.new("TextLabel")
-Title.Size = UDim2.fromOffset(80, 30)
-Title.Position = UDim2.fromOffset(10, 5)
+Title.Size = UDim2.new(1, -90, 1, 0)
+Title.Position = UDim2.fromOffset(10, 0)
 Title.BackgroundTransparency = 1
 Title.Text = "FREECAM"
 Title.TextColor3 = Color3.new(1, 1, 1)
 Title.Font = Enum.Font.SourceSansBold
 Title.TextSize = 16
 Title.TextXAlignment = Enum.TextXAlignment.Left
-Title.Parent = Main
+Title.Parent = Header
 
 local Hide = Instance.new("TextButton")
 Hide.Size = UDim2.fromOffset(40, 30)
-Hide.Position = UDim2.new(1, -75, 0, 5)
+Hide.Position = UDim2.new(1, -76, 0, 4)
 Hide.BackgroundTransparency = 1
 Hide.Text = "ẨN"
 Hide.TextColor3 = Color3.fromRGB(120, 120, 120)
 Hide.Font = Enum.Font.SourceSansBold
 Hide.TextSize = 13
-Hide.Parent = Main
+Hide.Parent = Header
 
 local Dot = Instance.new("TextButton")
 Dot.Size = UDim2.fromOffset(16, 16)
-Dot.Position = UDim2.new(1, -26, 0, 12)
+Dot.Position = UDim2.new(1, -26, 0, 11)
 Dot.BackgroundColor3 = Color3.fromRGB(255, 50, 50)
 Dot.BorderSizePixel = 0
 Dot.Text = ""
-Dot.Parent = Main
+Dot.Parent = Header
 
 Instance.new("UICorner", Dot).CornerRadius = UDim.new(1, 0)
 
+local SearchBox = Instance.new("TextBox")
+SearchBox.Size = UDim2.new(1, -16, 0, 30)
+SearchBox.Position = UDim2.fromOffset(8, 38)
+SearchBox.BackgroundColor3 = Color3.fromRGB(28, 28, 34)
+SearchBox.Text = ""
+SearchBox.PlaceholderText = "Tìm nút chức năng..."
+SearchBox.TextColor3 = Color3.new(1, 1, 1)
+SearchBox.PlaceholderColor3 = Color3.fromRGB(140, 140, 150)
+SearchBox.Font = Enum.Font.SourceSansBold
+SearchBox.TextSize = 13
+SearchBox.ClearTextOnFocus = false
+SearchBox.TextXAlignment = Enum.TextXAlignment.Left
+SearchBox.Parent = Main
+
+Instance.new("UICorner", SearchBox).CornerRadius = UDim.new(0, 6)
+
+local SearchPad = Instance.new("UIPadding")
+SearchPad.PaddingLeft = UDim.new(0, 8)
+SearchPad.PaddingRight = UDim.new(0, 8)
+SearchPad.Parent = SearchBox
+
 local MenuScroll = Instance.new("ScrollingFrame")
-MenuScroll.Size = UDim2.new(1, -8, 1, -40)
-MenuScroll.Position = UDim2.fromOffset(4, 40)
+MenuScroll.Size = UDim2.new(1, -8, 1, -88)
+MenuScroll.Position = UDim2.fromOffset(4, 74)
 MenuScroll.BackgroundTransparency = 1
 MenuScroll.BorderSizePixel = 0
 MenuScroll.ScrollBarThickness = 4
 MenuScroll.ScrollBarImageColor3 = Color3.fromRGB(90, 90, 90)
-MenuScroll.CanvasSize = UDim2.fromOffset(0, 540)
+MenuScroll.CanvasSize = UDim2.fromOffset(0, 0)
+MenuScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 MenuScroll.Active = true
 MenuScroll.ScrollingDirection = Enum.ScrollingDirection.Y
 MenuScroll.Parent = Main
+
+local MenuLayout = Instance.new("UIListLayout")
+MenuLayout.Padding = UDim.new(0, 6)
+MenuLayout.SortOrder = Enum.SortOrder.LayoutOrder
+MenuLayout.Parent = MenuScroll
+
+local MenuPad = Instance.new("UIPadding")
+MenuPad.PaddingLeft = UDim.new(0, 4)
+MenuPad.PaddingRight = UDim.new(0, 6)
+MenuPad.PaddingTop = UDim.new(0, 2)
+MenuPad.PaddingBottom = UDim.new(0, 8)
+MenuPad.Parent = MenuScroll
+
+local ResizeHandle = Instance.new("TextButton")
+ResizeHandle.Size = UDim2.fromOffset(18, 18)
+ResizeHandle.Position = UDim2.new(1, -18, 1, -18)
+ResizeHandle.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+ResizeHandle.BorderSizePixel = 0
+ResizeHandle.Text = "◢"
+ResizeHandle.TextColor3 = Color3.fromRGB(190, 190, 205)
+ResizeHandle.Font = Enum.Font.SourceSansBold
+ResizeHandle.TextSize = 12
+ResizeHandle.ZIndex = 15
+ResizeHandle.Parent = Main
+
+Instance.new("UICorner", ResizeHandle).CornerRadius = UDim.new(0, 4)
+
+local FOVSection = Instance.new("Frame")
+FOVSection.Name = "FOV"
+FOVSection.LayoutOrder = 1
+FOVSection.Size = UDim2.new(1, 0, 0, 38)
+FOVSection.BackgroundTransparency = 1
+FOVSection.Parent = MenuScroll
 
 local FOVBox = Instance.new("TextBox")
 FOVBox.Size = UDim2.new(1, 0, 0, 20)
@@ -122,16 +199,16 @@ FOVBox.Font = Enum.Font.SourceSansBold
 FOVBox.TextSize = 14
 FOVBox.ClearTextOnFocus = false
 FOVBox.TextXAlignment = Enum.TextXAlignment.Center
-FOVBox.Parent = MenuScroll
+FOVBox.Parent = FOVSection
 
 local FOVSlider = Instance.new("TextButton")
-FOVSlider.Size = UDim2.fromOffset(140, 6)
-FOVSlider.Position = UDim2.fromOffset(20, 25)
+FOVSlider.Size = UDim2.new(1, -24, 0, 6)
+FOVSlider.Position = UDim2.fromOffset(12, 26)
 FOVSlider.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
 FOVSlider.BorderSizePixel = 0
 FOVSlider.Text = ""
 FOVSlider.AutoButtonColor = false
-FOVSlider.Parent = MenuScroll
+FOVSlider.Parent = FOVSection
 
 local FOVProgress = Instance.new("Frame")
 FOVProgress.Size = UDim2.new((FOV - 30) / 90, 0, 1, 0)
@@ -140,8 +217,9 @@ FOVProgress.BorderSizePixel = 0
 FOVProgress.Parent = FOVSlider
 
 local Status = Instance.new("TextButton")
-Status.Size = UDim2.fromOffset(150, 38)
-Status.Position = UDim2.fromOffset(15, 45)
+Status.Name = "TRẠNG THÁI FREECAM BẬT TẮT"
+Status.LayoutOrder = 2
+Status.Size = UDim2.new(1, 0, 0, 38)
 Status.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
 Status.Text = "TRẠNG THÁI: TẮT"
 Status.TextColor3 = Color3.new(1, 1, 1)
@@ -152,8 +230,9 @@ Status.Parent = MenuScroll
 Instance.new("UICorner", Status).CornerRadius = UDim.new(0, 6)
 
 local SpeedButton = Instance.new("TextButton")
-SpeedButton.Size = UDim2.fromOffset(150, 38)
-SpeedButton.Position = UDim2.fromOffset(15, 90)
+SpeedButton.Name = "TỐC ĐỘ CAM BAY"
+SpeedButton.LayoutOrder = 3
+SpeedButton.Size = UDim2.new(1, 0, 0, 38)
 SpeedButton.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
 SpeedButton.Text = "TỐC ĐỘ: 1x"
 SpeedButton.TextColor3 = Color3.new(1, 1, 1)
@@ -164,8 +243,9 @@ SpeedButton.Parent = MenuScroll
 Instance.new("UICorner", SpeedButton).CornerRadius = UDim.new(0, 6)
 
 local Teleport = Instance.new("TextButton")
-Teleport.Size = UDim2.fromOffset(150, 38)
-Teleport.Position = UDim2.fromOffset(15, 135)
+Teleport.Name = "DỊCH CHUYỂN ĐẾN ĐÂY TP"
+Teleport.LayoutOrder = 4
+Teleport.Size = UDim2.new(1, 0, 0, 38)
 Teleport.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
 Teleport.Text = "DỊCH CHUYỂN ĐẾN ĐÂY"
 Teleport.TextColor3 = Color3.new(1, 1, 1)
@@ -176,8 +256,9 @@ Teleport.Parent = MenuScroll
 Instance.new("UICorner", Teleport).CornerRadius = UDim.new(0, 6)
 
 local ESPButton = Instance.new("TextButton")
-ESPButton.Size = UDim2.fromOffset(150, 38)
-ESPButton.Position = UDim2.fromOffset(15, 180)
+ESPButton.Name = "ĐỊNH VỊ ESP TÊN NGƯỜI CHƠI"
+ESPButton.LayoutOrder = 5
+ESPButton.Size = UDim2.new(1, 0, 0, 38)
 ESPButton.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
 ESPButton.Text = "ĐỊNH VỊ: TẮT"
 ESPButton.TextColor3 = Color3.new(1, 1, 1)
@@ -188,8 +269,9 @@ ESPButton.Parent = MenuScroll
 Instance.new("UICorner", ESPButton).CornerRadius = UDim.new(0, 6)
 
 local ColorButton = Instance.new("TextButton")
-ColorButton.Size = UDim2.fromOffset(150, 38)
-ColorButton.Position = UDim2.fromOffset(15, 225)
+ColorButton.Name = "CHỈNH MÀU ESP TÊN"
+ColorButton.LayoutOrder = 6
+ColorButton.Size = UDim2.new(1, 0, 0, 38)
 ColorButton.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
 ColorButton.Text = "CHỈNH MÀU"
 ColorButton.TextColor3 = Color3.new(1, 1, 1)
@@ -199,9 +281,36 @@ ColorButton.Parent = MenuScroll
 
 Instance.new("UICorner", ColorButton).CornerRadius = UDim.new(0, 6)
 
+local NPCESPButton = Instance.new("TextButton")
+NPCESPButton.Name = "ĐỊNH VỊ NPC ESP"
+NPCESPButton.LayoutOrder = 7
+NPCESPButton.Size = UDim2.new(1, 0, 0, 38)
+NPCESPButton.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+NPCESPButton.Text = "ĐỊNH VỊ NPC: TẮT"
+NPCESPButton.TextColor3 = Color3.new(1, 1, 1)
+NPCESPButton.Font = Enum.Font.SourceSansBold
+NPCESPButton.TextSize = 14
+NPCESPButton.Parent = MenuScroll
+
+Instance.new("UICorner", NPCESPButton).CornerRadius = UDim.new(0, 6)
+
+local NPCColorButton = Instance.new("TextButton")
+NPCColorButton.Name = "CHỈNH MÀU NPC"
+NPCColorButton.LayoutOrder = 8
+NPCColorButton.Size = UDim2.new(1, 0, 0, 38)
+NPCColorButton.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+NPCColorButton.Text = "MÀU NPC"
+NPCColorButton.TextColor3 = Color3.new(1, 1, 1)
+NPCColorButton.Font = Enum.Font.SourceSansBold
+NPCColorButton.TextSize = 14
+NPCColorButton.Parent = MenuScroll
+
+Instance.new("UICorner", NPCColorButton).CornerRadius = UDim.new(0, 6)
+
 local ViewButton = Instance.new("TextButton")
-ViewButton.Size = UDim2.fromOffset(150, 38)
-ViewButton.Position = UDim2.fromOffset(15, 270)
+ViewButton.Name = "GÓC NHÌN NGƯỜI CHƠI DANH SÁCH"
+ViewButton.LayoutOrder = 9
+ViewButton.Size = UDim2.new(1, 0, 0, 38)
 ViewButton.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
 ViewButton.Text = "GÓC NHÌN"
 ViewButton.TextColor3 = Color3.new(1, 1, 1)
@@ -212,8 +321,9 @@ ViewButton.Parent = MenuScroll
 Instance.new("UICorner", ViewButton).CornerRadius = UDim.new(0, 6)
 
 local VoidButton = Instance.new("TextButton")
-VoidButton.Size = UDim2.fromOffset(150, 38)
-VoidButton.Position = UDim2.fromOffset(15, 315)
+VoidButton.Name = "TELE VOID"
+VoidButton.LayoutOrder = 10
+VoidButton.Size = UDim2.new(1, 0, 0, 38)
 VoidButton.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
 VoidButton.Text = "TELE VOID"
 VoidButton.TextColor3 = Color3.new(1, 1, 1)
@@ -224,8 +334,9 @@ VoidButton.Parent = MenuScroll
 Instance.new("UICorner", VoidButton).CornerRadius = UDim.new(0, 6)
 
 local AutoVoidButton = Instance.new("TextButton")
-AutoVoidButton.Size = UDim2.fromOffset(150, 38)
-AutoVoidButton.Position = UDim2.fromOffset(15, 360)
+AutoVoidButton.Name = "AUTO VOID"
+AutoVoidButton.LayoutOrder = 11
+AutoVoidButton.Size = UDim2.new(1, 0, 0, 38)
 AutoVoidButton.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
 AutoVoidButton.Text = "AUTO VOID: TẮT"
 AutoVoidButton.TextColor3 = Color3.new(1, 1, 1)
@@ -235,9 +346,23 @@ AutoVoidButton.Parent = MenuScroll
 
 Instance.new("UICorner", AutoVoidButton).CornerRadius = UDim.new(0, 6)
 
+local NoclipButton = Instance.new("TextButton")
+NoclipButton.Name = "NOCLIP XUYÊN TƯỜNG"
+NoclipButton.LayoutOrder = 12
+NoclipButton.Size = UDim2.new(1, 0, 0, 38)
+NoclipButton.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+NoclipButton.Text = "NOCLIP: TẮT"
+NoclipButton.TextColor3 = Color3.new(1, 1, 1)
+NoclipButton.Font = Enum.Font.SourceSansBold
+NoclipButton.TextSize = 14
+NoclipButton.Parent = MenuScroll
+
+Instance.new("UICorner", NoclipButton).CornerRadius = UDim.new(0, 6)
+
 local WalkSpeedMenuButton = Instance.new("TextButton")
-WalkSpeedMenuButton.Size = UDim2.fromOffset(150, 38)
-WalkSpeedMenuButton.Position = UDim2.fromOffset(15, 405)
+WalkSpeedMenuButton.Name = "SPEED WALKSPEED CHẠY"
+WalkSpeedMenuButton.LayoutOrder = 13
+WalkSpeedMenuButton.Size = UDim2.new(1, 0, 0, 38)
 WalkSpeedMenuButton.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
 WalkSpeedMenuButton.Text = "SPEED"
 WalkSpeedMenuButton.TextColor3 = Color3.new(1, 1, 1)
@@ -248,8 +373,9 @@ WalkSpeedMenuButton.Parent = MenuScroll
 Instance.new("UICorner", WalkSpeedMenuButton).CornerRadius = UDim.new(0, 6)
 
 local JumpMenuButton = Instance.new("TextButton")
-JumpMenuButton.Size = UDim2.fromOffset(150, 38)
-JumpMenuButton.Position = UDim2.fromOffset(15, 450)
+JumpMenuButton.Name = "NHẢY JUMPPOWER ĐỘ CAO"
+JumpMenuButton.LayoutOrder = 14
+JumpMenuButton.Size = UDim2.new(1, 0, 0, 38)
 JumpMenuButton.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
 JumpMenuButton.Text = "NHẢY"
 JumpMenuButton.TextColor3 = Color3.new(1, 1, 1)
@@ -260,8 +386,9 @@ JumpMenuButton.Parent = MenuScroll
 Instance.new("UICorner", JumpMenuButton).CornerRadius = UDim.new(0, 6)
 
 local JumpButton = Instance.new("TextButton")
-JumpButton.Size = UDim2.fromOffset(150, 38)
-JumpButton.Position = UDim2.fromOffset(15, 495)
+JumpButton.Name = "JUMP INFINITE VÔ HẠN"
+JumpButton.LayoutOrder = 15
+JumpButton.Size = UDim2.new(1, 0, 0, 38)
 JumpButton.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
 JumpButton.Text = "JUMP: TẮT"
 JumpButton.TextColor3 = Color3.new(1, 1, 1)
@@ -271,161 +398,193 @@ JumpButton.Parent = MenuScroll
 
 Instance.new("UICorner", JumpButton).CornerRadius = UDim.new(0, 6)
 
-local Picker = Instance.new("Frame")
-Picker.Size = UDim2.fromOffset(230, 330)
-Picker.Position = UDim2.new(1, 10, 0, 0)
-Picker.BackgroundColor3 = Color3.fromRGB(20, 20, 28)
-Picker.BorderSizePixel = 0
-Picker.Visible = false
-Picker.ZIndex = 20
-Picker.Parent = Main
+local MenuItems = {
+    FOVSection, Status, SpeedButton, Teleport, ESPButton, ColorButton,
+    NPCESPButton, NPCColorButton, ViewButton, VoidButton, AutoVoidButton,
+    NoclipButton, WalkSpeedMenuButton, JumpMenuButton, JumpButton,
+}
 
-Instance.new("UICorner", Picker).CornerRadius = UDim.new(0, 10)
+local function ApplyMenuFilter()
+    local q = string.lower((SearchBox.Text:gsub("^%s+", ""):gsub("%s+$", "")))
+    for _, item in ipairs(MenuItems) do
+        if q == "" then
+            item.Visible = true
+        else
+            local text = item:IsA("TextButton") and string.lower(item.Text) or ""
+            local key = string.lower(item.Name)
+            item.Visible = string.find(text, q, 1, true) ~= nil or string.find(key, q, 1, true) ~= nil
+        end
+    end
+end
 
-local PickerTitle = Instance.new("TextLabel")
-PickerTitle.Size = UDim2.new(1, -20, 0, 30)
-PickerTitle.Position = UDim2.fromOffset(10, 5)
-PickerTitle.BackgroundTransparency = 1
-PickerTitle.Text = "CHỈNH MÀU"
-PickerTitle.TextColor3 = Color3.new(1, 1, 1)
-PickerTitle.Font = Enum.Font.SourceSansBold
-PickerTitle.TextSize = 17
-PickerTitle.TextXAlignment = Enum.TextXAlignment.Left
-PickerTitle.ZIndex = 21
-PickerTitle.Parent = Picker
+SearchBox:GetPropertyChangedSignal("Text"):Connect(ApplyMenuFilter)
 
-local ColorSquare = Instance.new("Frame")
-ColorSquare.Size = UDim2.fromOffset(180, 180)
-ColorSquare.Position = UDim2.fromOffset(10, 40)
-ColorSquare.BackgroundColor3 = Color3.fromHSV(Hue, 1, 1)
-ColorSquare.BorderSizePixel = 0
-ColorSquare.ZIndex = 21
-ColorSquare.Parent = Picker
+local DraggingMenu = false
+local DragStartPos = Vector2.zero
+local DragStartMainPos = UDim2.new()
 
-Instance.new("UICorner", ColorSquare).CornerRadius = UDim.new(0, 6)
+Header.InputBegan:Connect(function(Input)
+    if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
+        DraggingMenu = true
+        DragStartPos = Vector2.new(Input.Position.X, Input.Position.Y)
+        DragStartMainPos = Main.Position
+    end
+end)
 
-local WhiteGradient = Instance.new("Frame")
-WhiteGradient.Size = UDim2.fromScale(1, 1)
-WhiteGradient.BackgroundColor3 = Color3.new(1, 1, 1)
-WhiteGradient.BorderSizePixel = 0
-WhiteGradient.ZIndex = 22
-WhiteGradient.Parent = ColorSquare
+local ResizingMenu = false
+local ResizeStartPos = Vector2.zero
+local ResizeStartSize = Vector2.zero
 
-local WhiteUIGradient = Instance.new("UIGradient")
-WhiteUIGradient.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
-    ColorSequenceKeypoint.new(1, Color3.new(1, 1, 1))
-})
-WhiteUIGradient.Transparency = NumberSequence.new({
-    NumberSequenceKeypoint.new(0, 0),
-    NumberSequenceKeypoint.new(1, 1)
-})
-WhiteUIGradient.Parent = WhiteGradient
+ResizeHandle.InputBegan:Connect(function(Input)
+    if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
+        ResizingMenu = true
+        ResizeStartPos = Vector2.new(Input.Position.X, Input.Position.Y)
+        ResizeStartSize = Vector2.new(Main.AbsoluteSize.X, Main.AbsoluteSize.Y)
+    end
+end)
 
-local BlackGradient = Instance.new("Frame")
-BlackGradient.Size = UDim2.fromScale(1, 1)
-BlackGradient.BackgroundColor3 = Color3.new(0, 0, 0)
-BlackGradient.BorderSizePixel = 0
-BlackGradient.ZIndex = 23
-BlackGradient.Parent = ColorSquare
+local function MakeColorPicker(name, titleText, zBase, initColor)
+    local Panel = Instance.new("Frame")
+    Panel.Name = name
+    Panel.Size = UDim2.fromOffset(230, 330)
+    Panel.Position = UDim2.new(1, 10, 0, 0)
+    Panel.BackgroundColor3 = Color3.fromRGB(20, 20, 28)
+    Panel.BorderSizePixel = 0
+    Panel.Visible = false
+    Panel.ZIndex = zBase
+    Panel.Parent = Main
+    Instance.new("UICorner", Panel).CornerRadius = UDim.new(0, 10)
 
-local BlackUIGradient = Instance.new("UIGradient")
-BlackUIGradient.Rotation = 90
-BlackUIGradient.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0, Color3.new(0, 0, 0)),
-    ColorSequenceKeypoint.new(1, Color3.new(0, 0, 0))
-})
-BlackUIGradient.Transparency = NumberSequence.new({
-    NumberSequenceKeypoint.new(0, 1),
-    NumberSequenceKeypoint.new(1, 0)
-})
-BlackUIGradient.Parent = BlackGradient
+    local T = Instance.new("TextLabel")
+    T.Size = UDim2.new(1, -20, 0, 30)
+    T.Position = UDim2.fromOffset(10, 5)
+    T.BackgroundTransparency = 1
+    T.Text = titleText
+    T.TextColor3 = Color3.new(1, 1, 1)
+    T.Font = Enum.Font.SourceSansBold
+    T.TextSize = 17
+    T.TextXAlignment = Enum.TextXAlignment.Left
+    T.ZIndex = zBase + 1
+    T.Parent = Panel
 
-local ColorCursor = Instance.new("Frame")
-ColorCursor.Size = UDim2.fromOffset(14, 14)
-ColorCursor.AnchorPoint = Vector2.new(0.5, 0.5)
-ColorCursor.Position = UDim2.new(1, 0, 0, 0)
-ColorCursor.BackgroundColor3 = Color3.new(1, 1, 1)
-ColorCursor.BorderSizePixel = 2
-ColorCursor.BorderColor3 = Color3.new(0, 0, 0)
-ColorCursor.ZIndex = 24
-ColorCursor.Parent = ColorSquare
+    local Sq = Instance.new("Frame")
+    Sq.Size = UDim2.fromOffset(180, 180)
+    Sq.Position = UDim2.fromOffset(10, 40)
+    Sq.BackgroundColor3 = initColor
+    Sq.BorderSizePixel = 0
+    Sq.ZIndex = zBase + 1
+    Sq.Parent = Panel
+    Instance.new("UICorner", Sq).CornerRadius = UDim.new(0, 6)
 
-Instance.new("UICorner", ColorCursor).CornerRadius = UDim.new(1, 0)
+    local W = Instance.new("Frame")
+    W.Size = UDim2.fromScale(1, 1)
+    W.BackgroundColor3 = Color3.new(1, 1, 1)
+    W.BorderSizePixel = 0
+    W.ZIndex = zBase + 2
+    W.Parent = Sq
+    local WG = Instance.new("UIGradient")
+    WG.Color = ColorSequence.new({ColorSequenceKeypoint.new(0, Color3.new(1,1,1)), ColorSequenceKeypoint.new(1, Color3.new(1,1,1))})
+    WG.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1)})
+    WG.Parent = W
 
-local HueBar = Instance.new("Frame")
-HueBar.Size = UDim2.fromOffset(25, 180)
-HueBar.Position = UDim2.fromOffset(195, 40)
-HueBar.BackgroundColor3 = Color3.new(1, 1, 1)
-HueBar.BorderSizePixel = 0
-HueBar.ZIndex = 21
-HueBar.Parent = Picker
+    local B = Instance.new("Frame")
+    B.Size = UDim2.fromScale(1, 1)
+    B.BackgroundColor3 = Color3.new(0, 0, 0)
+    B.BorderSizePixel = 0
+    B.ZIndex = zBase + 3
+    B.Parent = Sq
+    local BG = Instance.new("UIGradient")
+    BG.Rotation = 90
+    BG.Color = ColorSequence.new({ColorSequenceKeypoint.new(0, Color3.new(0,0,0)), ColorSequenceKeypoint.new(1, Color3.new(0,0,0))})
+    BG.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0)})
+    BG.Parent = B
 
-Instance.new("UICorner", HueBar).CornerRadius = UDim.new(0, 5)
+    local Cur = Instance.new("Frame")
+    Cur.Size = UDim2.fromOffset(14, 14)
+    Cur.AnchorPoint = Vector2.new(0.5, 0.5)
+    Cur.Position = UDim2.new(1, 0, 0, 0)
+    Cur.BackgroundColor3 = Color3.new(1, 1, 1)
+    Cur.BorderSizePixel = 2
+    Cur.BorderColor3 = Color3.new(0, 0, 0)
+    Cur.ZIndex = zBase + 4
+    Cur.Parent = Sq
+    Instance.new("UICorner", Cur).CornerRadius = UDim.new(1, 0)
 
-local HueGradient = Instance.new("UIGradient")
-HueGradient.Rotation = 90
-HueGradient.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 0, 0)),
-    ColorSequenceKeypoint.new(0.166, Color3.fromRGB(255, 255, 0)),
-    ColorSequenceKeypoint.new(0.333, Color3.fromRGB(0, 255, 0)),
-    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(0, 255, 255)),
-    ColorSequenceKeypoint.new(0.666, Color3.fromRGB(0, 0, 255)),
-    ColorSequenceKeypoint.new(0.833, Color3.fromRGB(255, 0, 255)),
-    ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 0, 0))
-})
-HueGradient.Parent = HueBar
+    local HB = Instance.new("Frame")
+    HB.Size = UDim2.fromOffset(25, 180)
+    HB.Position = UDim2.fromOffset(195, 40)
+    HB.BackgroundColor3 = Color3.new(1, 1, 1)
+    HB.BorderSizePixel = 0
+    HB.ZIndex = zBase + 1
+    HB.Parent = Panel
+    Instance.new("UICorner", HB).CornerRadius = UDim.new(0, 5)
+    local HG = Instance.new("UIGradient")
+    HG.Rotation = 90
+    HG.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 0, 0)),
+        ColorSequenceKeypoint.new(0.166, Color3.fromRGB(255, 255, 0)),
+        ColorSequenceKeypoint.new(0.333, Color3.fromRGB(0, 255, 0)),
+        ColorSequenceKeypoint.new(0.5, Color3.fromRGB(0, 255, 255)),
+        ColorSequenceKeypoint.new(0.666, Color3.fromRGB(0, 0, 255)),
+        ColorSequenceKeypoint.new(0.833, Color3.fromRGB(255, 0, 255)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 0, 0)),
+    })
+    HG.Parent = HB
 
-local HueCursor = Instance.new("Frame")
-HueCursor.Size = UDim2.fromOffset(31, 8)
-HueCursor.AnchorPoint = Vector2.new(0.5, 0.5)
-HueCursor.Position = UDim2.new(0.5, 0, 1 - Hue, 0)
-HueCursor.BackgroundColor3 = Color3.new(1, 1, 1)
-HueCursor.BorderSizePixel = 2
-HueCursor.BorderColor3 = Color3.new(0, 0, 0)
-HueCursor.ZIndex = 24
-HueCursor.Parent = HueBar
+    local HCur = Instance.new("Frame")
+    HCur.Size = UDim2.fromOffset(31, 8)
+    HCur.AnchorPoint = Vector2.new(0.5, 0.5)
+    HCur.Position = UDim2.new(0.5, 0, 0, 0)
+    HCur.BackgroundColor3 = Color3.new(1, 1, 1)
+    HCur.BorderSizePixel = 2
+    HCur.BorderColor3 = Color3.new(0, 0, 0)
+    HCur.ZIndex = zBase + 4
+    HCur.Parent = HB
+    Instance.new("UICorner", HCur).CornerRadius = UDim.new(0, 3)
 
-Instance.new("UICorner", HueCursor).CornerRadius = UDim.new(0, 3)
+    local Prev = Instance.new("Frame")
+    Prev.Size = UDim2.fromOffset(45, 45)
+    Prev.Position = UDim2.fromOffset(10, 230)
+    Prev.BackgroundColor3 = initColor
+    Prev.BorderSizePixel = 0
+    Prev.ZIndex = zBase + 1
+    Prev.Parent = Panel
+    Instance.new("UICorner", Prev).CornerRadius = UDim.new(0, 8)
 
-local ColorPreview = Instance.new("Frame")
-ColorPreview.Size = UDim2.fromOffset(45, 45)
-ColorPreview.Position = UDim2.fromOffset(10, 230)
-ColorPreview.BackgroundColor3 = ESPColor
-ColorPreview.BorderSizePixel = 0
-ColorPreview.ZIndex = 21
-ColorPreview.Parent = Picker
+    local Hex = Instance.new("TextBox")
+    Hex.Size = UDim2.fromOffset(155, 38)
+    Hex.Position = UDim2.fromOffset(65, 233)
+    Hex.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+    Hex.Text = "#00FF00"
+    Hex.PlaceholderText = "#RRGGBB"
+    Hex.TextColor3 = Color3.new(1, 1, 1)
+    Hex.Font = Enum.Font.SourceSansBold
+    Hex.TextSize = 14
+    Hex.ClearTextOnFocus = false
+    Hex.TextXAlignment = Enum.TextXAlignment.Center
+    Hex.ZIndex = zBase + 1
+    Hex.Parent = Panel
+    Instance.new("UICorner", Hex).CornerRadius = UDim.new(0, 6)
 
-Instance.new("UICorner", ColorPreview).CornerRadius = UDim.new(0, 8)
+    local Apply = Instance.new("TextButton")
+    Apply.Size = UDim2.fromOffset(215, 38)
+    Apply.Position = UDim2.fromOffset(10, 280)
+    Apply.BackgroundColor3 = Color3.fromRGB(30, 120, 60)
+    Apply.Text = "✓ ÁP DỤNG"
+    Apply.TextColor3 = Color3.new(1, 1, 1)
+    Apply.Font = Enum.Font.SourceSansBold
+    Apply.TextSize = 14
+    Apply.ZIndex = zBase + 1
+    Apply.Parent = Panel
+    Instance.new("UICorner", Apply).CornerRadius = UDim.new(0, 6)
 
-local HexInput = Instance.new("TextBox")
-HexInput.Size = UDim2.fromOffset(155, 38)
-HexInput.Position = UDim2.fromOffset(65, 233)
-HexInput.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
-HexInput.Text = "#00FF00"
-HexInput.PlaceholderText = "#RRGGBB"
-HexInput.TextColor3 = Color3.new(1, 1, 1)
-HexInput.Font = Enum.Font.SourceSansBold
-HexInput.TextSize = 14
-HexInput.ClearTextOnFocus = false
-HexInput.TextXAlignment = Enum.TextXAlignment.Center
-HexInput.ZIndex = 21
-HexInput.Parent = Picker
+    return Panel, Sq, Cur, HB, HCur, Prev, Hex, Apply, HG
+end
 
-Instance.new("UICorner", HexInput).CornerRadius = UDim.new(0, 6)
-
-local ApplyButton = Instance.new("TextButton")
-ApplyButton.Size = UDim2.fromOffset(215, 38)
-ApplyButton.Position = UDim2.fromOffset(10, 280)
-ApplyButton.BackgroundColor3 = Color3.fromRGB(30, 120, 60)
-ApplyButton.Text = "✓ ÁP DỤNG"
-ApplyButton.TextColor3 = Color3.new(1, 1, 1)
-ApplyButton.Font = Enum.Font.SourceSansBold
-ApplyButton.TextSize = 14
-ApplyButton.ZIndex = 21
-ApplyButton.Parent = Picker
-
-Instance.new("UICorner", ApplyButton).CornerRadius = UDim.new(0, 6)
+local Picker, ColorSquare, ColorCursor, HueBar, HueCursor, ColorPreview, HexInput, ApplyButton, HueGradient =
+    MakeColorPicker("Picker", "CHỈNH MÀU", 20, ESPColor)
+local NPCPicker, NPCColorSquare, NPCColorCursor, NPCHueBar, NPCHueCursor, NPCColorPreview, NPCHexInput, NPCApplyButton =
+    MakeColorPicker("NPCPicker", "CHỈNH MÀU NPC", 25, NPCColor)
 
 local NamePanel = Instance.new("Frame")
 NamePanel.Size = UDim2.fromOffset(230, 330)
@@ -435,7 +594,6 @@ NamePanel.BorderSizePixel = 0
 NamePanel.Visible = false
 NamePanel.ZIndex = 20
 NamePanel.Parent = Main
-
 Instance.new("UICorner", NamePanel).CornerRadius = UDim.new(0, 10)
 
 local NameTitle = Instance.new("TextLabel")
@@ -457,7 +615,6 @@ NameColorSquare.BackgroundColor3 = Color3.fromHSV(NameHue, 1, 1)
 NameColorSquare.BorderSizePixel = 0
 NameColorSquare.ZIndex = 21
 NameColorSquare.Parent = NamePanel
-
 Instance.new("UICorner", NameColorSquare).CornerRadius = UDim.new(0, 6)
 
 local NameWhiteGradient = Instance.new("Frame")
@@ -466,16 +623,9 @@ NameWhiteGradient.BackgroundColor3 = Color3.new(1, 1, 1)
 NameWhiteGradient.BorderSizePixel = 0
 NameWhiteGradient.ZIndex = 22
 NameWhiteGradient.Parent = NameColorSquare
-
 local NameWhiteUIGradient = Instance.new("UIGradient")
-NameWhiteUIGradient.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
-    ColorSequenceKeypoint.new(1, Color3.new(1, 1, 1))
-})
-NameWhiteUIGradient.Transparency = NumberSequence.new({
-    NumberSequenceKeypoint.new(0, 0),
-    NumberSequenceKeypoint.new(1, 1)
-})
+NameWhiteUIGradient.Color = ColorSequence.new({ColorSequenceKeypoint.new(0, Color3.new(1,1,1)), ColorSequenceKeypoint.new(1, Color3.new(1,1,1))})
+NameWhiteUIGradient.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1)})
 NameWhiteUIGradient.Parent = NameWhiteGradient
 
 local NameBlackGradient = Instance.new("Frame")
@@ -484,17 +634,10 @@ NameBlackGradient.BackgroundColor3 = Color3.new(0, 0, 0)
 NameBlackGradient.BorderSizePixel = 0
 NameBlackGradient.ZIndex = 23
 NameBlackGradient.Parent = NameColorSquare
-
 local NameBlackUIGradient = Instance.new("UIGradient")
 NameBlackUIGradient.Rotation = 90
-NameBlackUIGradient.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0, Color3.new(0, 0, 0)),
-    ColorSequenceKeypoint.new(1, Color3.new(0, 0, 0))
-})
-NameBlackUIGradient.Transparency = NumberSequence.new({
-    NumberSequenceKeypoint.new(0, 1),
-    NumberSequenceKeypoint.new(1, 0)
-})
+NameBlackUIGradient.Color = ColorSequence.new({ColorSequenceKeypoint.new(0, Color3.new(0,0,0)), ColorSequenceKeypoint.new(1, Color3.new(0,0,0))})
+NameBlackUIGradient.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0)})
 NameBlackUIGradient.Parent = NameBlackGradient
 
 local NameColorCursor = Instance.new("Frame")
@@ -506,7 +649,6 @@ NameColorCursor.BorderSizePixel = 2
 NameColorCursor.BorderColor3 = Color3.new(0, 0, 0)
 NameColorCursor.ZIndex = 24
 NameColorCursor.Parent = NameColorSquare
-
 Instance.new("UICorner", NameColorCursor).CornerRadius = UDim.new(1, 0)
 
 local NameHueBar = Instance.new("Frame")
@@ -516,9 +658,7 @@ NameHueBar.BackgroundColor3 = Color3.new(1, 1, 1)
 NameHueBar.BorderSizePixel = 0
 NameHueBar.ZIndex = 21
 NameHueBar.Parent = NamePanel
-
 Instance.new("UICorner", NameHueBar).CornerRadius = UDim.new(0, 5)
-
 local NameHueGradient = Instance.new("UIGradient")
 NameHueGradient.Rotation = 90
 NameHueGradient.Color = HueGradient.Color
@@ -533,7 +673,6 @@ NameHueCursor.BorderSizePixel = 2
 NameHueCursor.BorderColor3 = Color3.new(0, 0, 0)
 NameHueCursor.ZIndex = 24
 NameHueCursor.Parent = NameHueBar
-
 Instance.new("UICorner", NameHueCursor).CornerRadius = UDim.new(0, 3)
 
 local NameToggle = Instance.new("TextButton")
@@ -546,7 +685,6 @@ NameToggle.Font = Enum.Font.SourceSansBold
 NameToggle.TextSize = 14
 NameToggle.ZIndex = 21
 NameToggle.Parent = NamePanel
-
 Instance.new("UICorner", NameToggle).CornerRadius = UDim.new(0, 6)
 
 local NameSizeBox = Instance.new("TextBox")
@@ -561,7 +699,6 @@ NameSizeBox.ClearTextOnFocus = false
 NameSizeBox.TextXAlignment = Enum.TextXAlignment.Center
 NameSizeBox.ZIndex = 21
 NameSizeBox.Parent = NamePanel
-
 Instance.new("UICorner", NameSizeBox).CornerRadius = UDim.new(0, 6)
 
 local NameSizeSlider = Instance.new("TextButton")
@@ -591,7 +728,6 @@ NameReset.Font = Enum.Font.SourceSansBold
 NameReset.TextSize = 13
 NameReset.ZIndex = 21
 NameReset.Parent = NamePanel
-
 Instance.new("UICorner", NameReset).CornerRadius = UDim.new(0, 6)
 
 local ViewPanel = Instance.new("Frame")
@@ -602,7 +738,6 @@ ViewPanel.BorderSizePixel = 0
 ViewPanel.Visible = false
 ViewPanel.ZIndex = 30
 ViewPanel.Parent = Main
-
 Instance.new("UICorner", ViewPanel).CornerRadius = UDim.new(0, 10)
 
 local ViewTitle = Instance.new("TextLabel")
@@ -659,7 +794,6 @@ UpButton.TextColor3 = Color3.new(1, 1, 1)
 UpButton.Font = Enum.Font.SourceSansBold
 UpButton.TextSize = 18
 UpButton.Parent = UpDown
-
 Instance.new("UICorner", UpButton).CornerRadius = UDim.new(0, 8)
 
 local DownButton = Instance.new("TextButton")
@@ -671,7 +805,6 @@ DownButton.TextColor3 = Color3.new(1, 1, 1)
 DownButton.Font = Enum.Font.SourceSansBold
 DownButton.TextSize = 18
 DownButton.Parent = UpDown
-
 Instance.new("UICorner", DownButton).CornerRadius = UDim.new(0, 8)
 
 local ShowCircle = Instance.new("TextButton")
@@ -687,7 +820,6 @@ ShowCircle.Visible = false
 ShowCircle.Active = true
 ShowCircle.Draggable = true
 ShowCircle.Parent = Gui
-
 Instance.new("UICorner", ShowCircle).CornerRadius = UDim.new(1, 0)
 
 local SpeedPanel = Instance.new("Frame")
@@ -698,7 +830,6 @@ SpeedPanel.BorderSizePixel = 0
 SpeedPanel.Visible = false
 SpeedPanel.ZIndex = 40
 SpeedPanel.Parent = Main
-
 Instance.new("UICorner", SpeedPanel).CornerRadius = UDim.new(0, 10)
 
 local SpeedTitle = Instance.new("TextLabel")
@@ -725,7 +856,6 @@ SpeedValueBox.ClearTextOnFocus = false
 SpeedValueBox.TextXAlignment = Enum.TextXAlignment.Center
 SpeedValueBox.ZIndex = 41
 SpeedValueBox.Parent = SpeedPanel
-
 Instance.new("UICorner", SpeedValueBox).CornerRadius = UDim.new(0, 6)
 
 local SpeedSlider = Instance.new("TextButton")
@@ -755,7 +885,6 @@ SpeedApply.Font = Enum.Font.SourceSansBold
 SpeedApply.TextSize = 14
 SpeedApply.ZIndex = 41
 SpeedApply.Parent = SpeedPanel
-
 Instance.new("UICorner", SpeedApply).CornerRadius = UDim.new(0, 6)
 
 local SpeedReset = Instance.new("TextButton")
@@ -768,7 +897,6 @@ SpeedReset.Font = Enum.Font.SourceSansBold
 SpeedReset.TextSize = 14
 SpeedReset.ZIndex = 41
 SpeedReset.Parent = SpeedPanel
-
 Instance.new("UICorner", SpeedReset).CornerRadius = UDim.new(0, 6)
 
 local JumpPanel = Instance.new("Frame")
@@ -779,7 +907,6 @@ JumpPanel.BorderSizePixel = 0
 JumpPanel.Visible = false
 JumpPanel.ZIndex = 40
 JumpPanel.Parent = Main
-
 Instance.new("UICorner", JumpPanel).CornerRadius = UDim.new(0, 10)
 
 local JumpTitle = Instance.new("TextLabel")
@@ -806,7 +933,6 @@ JumpValueBox.ClearTextOnFocus = false
 JumpValueBox.TextXAlignment = Enum.TextXAlignment.Center
 JumpValueBox.ZIndex = 41
 JumpValueBox.Parent = JumpPanel
-
 Instance.new("UICorner", JumpValueBox).CornerRadius = UDim.new(0, 6)
 
 local JumpSlider = Instance.new("TextButton")
@@ -836,7 +962,6 @@ JumpApply.Font = Enum.Font.SourceSansBold
 JumpApply.TextSize = 14
 JumpApply.ZIndex = 41
 JumpApply.Parent = JumpPanel
-
 Instance.new("UICorner", JumpApply).CornerRadius = UDim.new(0, 6)
 
 local JumpReset = Instance.new("TextButton")
@@ -849,30 +974,20 @@ JumpReset.Font = Enum.Font.SourceSansBold
 JumpReset.TextSize = 14
 JumpReset.ZIndex = 41
 JumpReset.Parent = JumpPanel
-
 Instance.new("UICorner", JumpReset).CornerRadius = UDim.new(0, 6)
 
 local function GetRoot()
     local Character = Player.Character
-    if not Character then
-        return nil
-    end
-
-    return Character:FindFirstChild("HumanoidRootPart")
+    return Character and Character:FindFirstChild("HumanoidRootPart")
 end
 
 local function GetHumanoid()
     local Character = Player.Character
-    if not Character then
-        return nil
-    end
-
-    return Character:FindFirstChildOfClass("Humanoid")
+    return Character and Character:FindFirstChildOfClass("Humanoid")
 end
 
 local function SetAnchor(Value)
     local Root = GetRoot()
-
     if Root then
         Root.Anchored = Value
     end
@@ -880,22 +995,9 @@ end
 
 local function SetJumpVisible(Value)
     local PlayerGui = Player:FindFirstChildOfClass("PlayerGui")
-    if not PlayerGui then
-        return
-    end
-
-    local TouchGui = PlayerGui:FindFirstChild("TouchGui")
-    if not TouchGui then
-        return
-    end
-
-    local TouchControlFrame = TouchGui:FindFirstChild("TouchControlFrame")
-    if not TouchControlFrame then
-        return
-    end
-
-    local DefaultJumpButton = TouchControlFrame:FindFirstChild("JumpButton")
-
+    local TouchGui = PlayerGui and PlayerGui:FindFirstChild("TouchGui")
+    local TouchControlFrame = TouchGui and TouchGui:FindFirstChild("TouchControlFrame")
+    local DefaultJumpButton = TouchControlFrame and TouchControlFrame:FindFirstChild("JumpButton")
     if DefaultJumpButton then
         DefaultJumpButton.Visible = Value
     end
@@ -903,7 +1005,6 @@ end
 
 local function ApplyCharacterStats()
     local Humanoid = GetHumanoid()
-
     if Humanoid then
         Humanoid.WalkSpeed = WalkSpeedApplied
         Humanoid.UseJumpPower = true
@@ -911,9 +1012,30 @@ local function ApplyCharacterStats()
     end
 end
 
+local function ApplyNoclip()
+    local Character = Player.Character
+    if not Character then return end
+    for _, Part in ipairs(Character:GetDescendants()) do
+        if Part:IsA("BasePart") then
+            if NoclipSavedCollide[Part] == nil then
+                NoclipSavedCollide[Part] = Part.CanCollide
+            end
+            Part.CanCollide = false
+        end
+    end
+end
+
+local function RestoreNoclip()
+    for Part, Orig in pairs(NoclipSavedCollide) do
+        if Part and Part.Parent then
+            pcall(function() Part.CanCollide = Orig end)
+        end
+        NoclipSavedCollide[Part] = nil
+    end
+end
+
 local function RGBToHex(Color)
-    return string.format(
-        "#%02X%02X%02X",
+    return string.format("#%02X%02X%02X",
         math.floor(Color.R * 255 + 0.5),
         math.floor(Color.G * 255 + 0.5),
         math.floor(Color.B * 255 + 0.5)
@@ -922,19 +1044,11 @@ end
 
 local function HexToColor(Hex)
     Hex = Hex:gsub("#", "")
-
-    if #Hex ~= 6 then
-        return nil
-    end
-
+    if #Hex ~= 6 then return nil end
     local R = tonumber(Hex:sub(1, 2), 16)
     local G = tonumber(Hex:sub(3, 4), 16)
     local B = tonumber(Hex:sub(5, 6), 16)
-
-    if not R or not G or not B then
-        return nil
-    end
-
+    if not R or not G or not B then return nil end
     return Color3.fromRGB(R, G, B)
 end
 
@@ -947,9 +1061,89 @@ local function UpdateESPColor()
             ESPHighlights[TargetPlayer] = nil
         end
     end
-
     ColorPreview.BackgroundColor3 = ESPColor
     HexInput.Text = RGBToHex(ESPColor)
+end
+
+local function UpdateNPCColor()
+    for Model, Highlight in pairs(NPCHighlights) do
+        if Highlight and Highlight.Parent then
+            Highlight.OutlineColor = NPCColor
+            Highlight.FillColor = NPCColor
+        else
+            NPCHighlights[Model] = nil
+        end
+    end
+    NPCColorPreview.BackgroundColor3 = NPCColor
+    NPCHexInput.Text = RGBToHex(NPCColor)
+end
+
+local function ClearNPCESP()
+    for Model, Highlight in pairs(NPCHighlights) do
+        if Highlight then pcall(function() Highlight:Destroy() end) end
+        NPCHighlights[Model] = nil
+    end
+end
+
+local function IsNPCModel(Model)
+    if not Model or not Model:IsA("Model") or Model == Player.Character then return false end
+    if Players:GetPlayerFromCharacter(Model) then return false end
+    local Humanoid = Model:FindFirstChildOfClass("Humanoid")
+    if not Humanoid or Humanoid.Health <= 0 then return false end
+    return Model:FindFirstChild("HumanoidRootPart") ~= nil or Model:FindFirstChild("Head") ~= nil
+end
+
+local function ScanNPCESPAsync()
+    if NPCScanning or not NPCESPEnabled then return end
+    NPCScanning = true
+    task.spawn(function()
+        local ActiveModels = {}
+        local ok, rootChildren = pcall(function() return workspace:GetChildren() end)
+        if ok then
+            local function check(m)
+                if not NPCESPEnabled then return end
+                if m:IsA("Model") and IsNPCModel(m) then
+                    ActiveModels[m] = true
+                    local hl = NPCHighlights[m]
+                    if not hl or not hl.Parent then
+                        pcall(function()
+                            local h = Instance.new("Highlight")
+                            h.Name = "NPCESP"
+                            h.Adornee = m
+                            h.FillColor = NPCColor
+                            h.OutlineColor = NPCColor
+                            h.FillTransparency = 0.75
+                            h.OutlineTransparency = 0
+                            h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+                            h.Parent = ESPFolder
+                            NPCHighlights[m] = h
+                        end)
+                    else
+                        hl.FillColor = NPCColor
+                        hl.OutlineColor = NPCColor
+                    end
+                end
+            end
+            for i, obj in ipairs(rootChildren) do
+                if not NPCESPEnabled then break end
+                check(obj)
+                if obj:IsA("Folder") then
+                    local sOk, sub = pcall(function() return obj:GetChildren() end)
+                    if sOk then
+                        for _, c in ipairs(sub) do check(c) end
+                    end
+                end
+                if i % 40 == 0 then task.wait() end
+            end
+        end
+        for Model, Highlight in pairs(NPCHighlights) do
+            if not ActiveModels[Model] or not Model.Parent or not NPCESPEnabled then
+                if Highlight then pcall(function() Highlight:Destroy() end) end
+                NPCHighlights[Model] = nil
+            end
+        end
+        NPCScanning = false
+    end)
 end
 
 local function UpdateNameTags()
@@ -965,27 +1159,19 @@ local function UpdateNameTags()
 end
 
 local function AddNameTag(TargetPlayer)
-    if TargetPlayer == Player then
-        return
-    end
-
-    if PlayerNames[TargetPlayer] then
-        return
-    end
-
+    if TargetPlayer == Player then return end
     local Character = TargetPlayer.Character
+    if not Character then return end
+    local Head = Character:FindFirstChild("Head") or Character:FindFirstChild("HumanoidRootPart")
+    if not Head then return end
 
-    if not Character then
+    local Billboard = PlayerNames[TargetPlayer]
+    if Billboard and Billboard.Parent then
+        Billboard.Adornee = Head
         return
     end
 
-    local Head = Character:FindFirstChild("Head")
-
-    if not Head then
-        return
-    end
-
-    local Billboard = Instance.new("BillboardGui")
+    Billboard = Instance.new("BillboardGui")
     Billboard.Name = "PlayerName"
     Billboard.Adornee = Head
     Billboard.Size = UDim2.fromOffset(200, 50)
@@ -1012,7 +1198,6 @@ end
 
 local function RemoveNameTag(TargetPlayer)
     local Billboard = PlayerNames[TargetPlayer]
-
     if Billboard then
         Billboard:Destroy()
         PlayerNames[TargetPlayer] = nil
@@ -1021,359 +1206,256 @@ end
 
 local function UpdatePicker()
     ColorSquare.BackgroundColor3 = Color3.fromHSV(Hue, 1, 1)
-
-    ColorCursor.Position = UDim2.new(
-        Saturation,
-        0,
-        1 - Value,
-        0
-    )
-
-    HueCursor.Position = UDim2.new(
-        0.5,
-        0,
-        1 - Hue,
-        0
-    )
-
+    ColorCursor.Position = UDim2.new(Saturation, 0, 1 - Value, 0)
+    HueCursor.Position = UDim2.new(0.5, 0, 1 - Hue, 0)
     ESPColor = Color3.fromHSV(Hue, Saturation, Value)
-
     UpdateESPColor()
+end
+
+local function UpdateNPCPicker()
+    NPCColorSquare.BackgroundColor3 = Color3.fromHSV(NPCHue, 1, 1)
+    NPCColorCursor.Position = UDim2.new(NPCSaturation, 0, 1 - NPCValue, 0)
+    NPCHueCursor.Position = UDim2.new(0.5, 0, 1 - NPCHue, 0)
+    NPCColor = Color3.fromHSV(NPCHue, NPCSaturation, NPCValue)
+    UpdateNPCColor()
 end
 
 local function UpdateNamePicker()
     NameColorSquare.BackgroundColor3 = Color3.fromHSV(NameHue, 1, 1)
-
-    NameColorCursor.Position = UDim2.new(
-        NameSaturation,
-        0,
-        1 - NameValue,
-        0
-    )
-
-    NameHueCursor.Position = UDim2.new(
-        0.5,
-        0,
-        1 - NameHue,
-        0
-    )
-
-    NameColor = Color3.fromHSV(
-        NameHue,
-        NameSaturation,
-        NameValue
-    )
-
+    NameColorCursor.Position = UDim2.new(NameSaturation, 0, 1 - NameValue, 0)
+    NameHueCursor.Position = UDim2.new(0.5, 0, 1 - NameHue, 0)
+    NameColor = Color3.fromHSV(NameHue, NameSaturation, NameValue)
     UpdateNameTags()
 end
 
 local function SetColorFromMouse(InputPosition)
-    local X = math.clamp(
-        InputPosition.X - ColorSquare.AbsolutePosition.X,
-        0,
-        ColorSquare.AbsoluteSize.X
-    )
-
-    local Y = math.clamp(
-        InputPosition.Y - ColorSquare.AbsolutePosition.Y,
-        0,
-        ColorSquare.AbsoluteSize.Y
-    )
-
+    local X = math.clamp(InputPosition.X - ColorSquare.AbsolutePosition.X, 0, ColorSquare.AbsoluteSize.X)
+    local Y = math.clamp(InputPosition.Y - ColorSquare.AbsolutePosition.Y, 0, ColorSquare.AbsoluteSize.Y)
     Saturation = X / ColorSquare.AbsoluteSize.X
     Value = 1 - (Y / ColorSquare.AbsoluteSize.Y)
-
     UpdatePicker()
 end
 
 local function SetHueFromMouse(InputPosition)
-    local Y = math.clamp(
-        InputPosition.Y - HueBar.AbsolutePosition.Y,
-        0,
-        HueBar.AbsoluteSize.Y
-    )
-
+    local Y = math.clamp(InputPosition.Y - HueBar.AbsolutePosition.Y, 0, HueBar.AbsoluteSize.Y)
     Hue = 1 - (Y / HueBar.AbsoluteSize.Y)
-
     UpdatePicker()
 end
 
+local function SetNPCColorFromMouse(InputPosition)
+    local X = math.clamp(InputPosition.X - NPCColorSquare.AbsolutePosition.X, 0, NPCColorSquare.AbsoluteSize.X)
+    local Y = math.clamp(InputPosition.Y - NPCColorSquare.AbsolutePosition.Y, 0, NPCColorSquare.AbsoluteSize.Y)
+    NPCSaturation = X / NPCColorSquare.AbsoluteSize.X
+    NPCValue = 1 - (Y / NPCColorSquare.AbsoluteSize.Y)
+    UpdateNPCPicker()
+end
+
+local function SetNPCHueFromMouse(InputPosition)
+    local Y = math.clamp(InputPosition.Y - NPCHueBar.AbsolutePosition.Y, 0, NPCHueBar.AbsoluteSize.Y)
+    NPCHue = 1 - (Y / NPCHueBar.AbsoluteSize.Y)
+    UpdateNPCPicker()
+end
+
 local function SetNameColorFromMouse(InputPosition)
-    local X = math.clamp(
-        InputPosition.X - NameColorSquare.AbsolutePosition.X,
-        0,
-        NameColorSquare.AbsoluteSize.X
-    )
-
-    local Y = math.clamp(
-        InputPosition.Y - NameColorSquare.AbsolutePosition.Y,
-        0,
-        NameColorSquare.AbsoluteSize.Y
-    )
-
+    local X = math.clamp(InputPosition.X - NameColorSquare.AbsolutePosition.X, 0, NameColorSquare.AbsoluteSize.X)
+    local Y = math.clamp(InputPosition.Y - NameColorSquare.AbsolutePosition.Y, 0, NameColorSquare.AbsoluteSize.Y)
     NameSaturation = X / NameColorSquare.AbsoluteSize.X
     NameValue = 1 - (Y / NameColorSquare.AbsoluteSize.Y)
-
     UpdateNamePicker()
 end
 
 local function SetNameHueFromMouse(InputPosition)
-    local Y = math.clamp(
-        InputPosition.Y - NameHueBar.AbsolutePosition.Y,
-        0,
-        NameHueBar.AbsoluteSize.Y
-    )
-
+    local Y = math.clamp(InputPosition.Y - NameHueBar.AbsolutePosition.Y, 0, NameHueBar.AbsoluteSize.Y)
     NameHue = 1 - (Y / NameHueBar.AbsoluteSize.Y)
-
     UpdateNamePicker()
 end
 
-local ColorDragging = false
-local HueDragging = false
-local NameColorDragging = false
-local NameHueDragging = false
+local ColorDragging, HueDragging = false, false
+local NPCColorDragging, NPCHueDragging = false, false
+local NameColorDragging, NameHueDragging = false, false
 
-ColorSquare.InputBegan:Connect(function(Input)
-    if Input.UserInputType == Enum.UserInputType.MouseButton1
-        or Input.UserInputType == Enum.UserInputType.Touch then
+local function BindDrag(frame, onStart, onDrag)
+    frame.InputBegan:Connect(function(Input)
+        if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
+            onStart(true)
+            onDrag(Input.Position)
+        end
+    end)
+end
 
-        ColorDragging = true
-        SetColorFromMouse(Input.Position)
-    end
-end)
-
-HueBar.InputBegan:Connect(function(Input)
-    if Input.UserInputType == Enum.UserInputType.MouseButton1
-        or Input.UserInputType == Enum.UserInputType.Touch then
-
-        HueDragging = true
-        SetHueFromMouse(Input.Position)
-    end
-end)
-
-NameColorSquare.InputBegan:Connect(function(Input)
-    if Input.UserInputType == Enum.UserInputType.MouseButton1
-        or Input.UserInputType == Enum.UserInputType.Touch then
-
-        NameColorDragging = true
-        SetNameColorFromMouse(Input.Position)
-    end
-end)
-
-NameHueBar.InputBegan:Connect(function(Input)
-    if Input.UserInputType == Enum.UserInputType.MouseButton1
-        or Input.UserInputType == Enum.UserInputType.Touch then
-
-        NameHueDragging = true
-        SetNameHueFromMouse(Input.Position)
-    end
-end)
+BindDrag(ColorSquare, function(v) ColorDragging = v end, SetColorFromMouse)
+BindDrag(HueBar, function(v) HueDragging = v end, SetHueFromMouse)
+BindDrag(NPCColorSquare, function(v) NPCColorDragging = v end, SetNPCColorFromMouse)
+BindDrag(NPCHueBar, function(v) NPCHueDragging = v end, SetNPCHueFromMouse)
+BindDrag(NameColorSquare, function(v) NameColorDragging = v end, SetNameColorFromMouse)
+BindDrag(NameHueBar, function(v) NameHueDragging = v end, SetNameHueFromMouse)
 
 UIS.InputChanged:Connect(function(Input)
-    if Input.UserInputType == Enum.UserInputType.MouseMovement
-        or Input.UserInputType == Enum.UserInputType.Touch then
-
-        if ColorDragging then
-            SetColorFromMouse(Input.Position)
+    if Input.UserInputType == Enum.UserInputType.MouseMovement or Input.UserInputType == Enum.UserInputType.Touch then
+        if DraggingMenu then
+            local delta = Vector2.new(Input.Position.X, Input.Position.Y) - DragStartPos
+            Main.Position = UDim2.new(DragStartMainPos.X.Scale, DragStartMainPos.X.Offset + delta.X, DragStartMainPos.Y.Scale, DragStartMainPos.Y.Offset + delta.Y)
         end
-
-        if HueDragging then
-            SetHueFromMouse(Input.Position)
+        if ResizingMenu then
+            local delta = Vector2.new(Input.Position.X, Input.Position.Y) - ResizeStartPos
+            Main.Size = UDim2.fromOffset(math.clamp(ResizeStartSize.X + delta.X, 175, 420), math.clamp(ResizeStartSize.Y + delta.Y, 180, 760))
         end
-
-        if NameColorDragging then
-            SetNameColorFromMouse(Input.Position)
-        end
-
-        if NameHueDragging then
-            SetNameHueFromMouse(Input.Position)
-        end
+        if ColorDragging then SetColorFromMouse(Input.Position) end
+        if HueDragging then SetHueFromMouse(Input.Position) end
+        if NPCColorDragging then SetNPCColorFromMouse(Input.Position) end
+        if NPCHueDragging then SetNPCHueFromMouse(Input.Position) end
+        if NameColorDragging then SetNameColorFromMouse(Input.Position) end
+        if NameHueDragging then SetNameHueFromMouse(Input.Position) end
     end
 end)
 
 UIS.InputEnded:Connect(function(Input)
-    if Input.UserInputType == Enum.UserInputType.MouseButton1
-        or Input.UserInputType == Enum.UserInputType.Touch then
-
-        ColorDragging = false
-        HueDragging = false
-        NameColorDragging = false
-        NameHueDragging = false
+    if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
+        DraggingMenu, ResizingMenu = false, false
+        ColorDragging, HueDragging = false, false
+        NPCColorDragging, NPCHueDragging = false, false
+        NameColorDragging, NameHueDragging = false, false
     end
 end)
 
 HexInput.FocusLost:Connect(function()
     local Color = HexToColor(HexInput.Text)
-
     if Color then
         ESPColor = Color
-
-        local H, S, V = Color:ToHSV()
-
-        Hue = H
-        Saturation = S
-        Value = V
-
+        Hue, Saturation, Value = Color:ToHSV()
         UpdatePicker()
     else
         HexInput.Text = RGBToHex(ESPColor)
     end
 end)
 
+NPCHexInput.FocusLost:Connect(function()
+    local Color = HexToColor(NPCHexInput.Text)
+    if Color then
+        NPCColor = Color
+        NPCHue, NPCSaturation, NPCValue = Color:ToHSV()
+        UpdateNPCPicker()
+    else
+        NPCHexInput.Text = RGBToHex(NPCColor)
+    end
+end)
+
 ColorButton.MouseButton1Click:Connect(function()
     ColorPickerOpen = not ColorPickerOpen
-
+    NPCColorPickerOpen = false
     Picker.Visible = ColorPickerOpen
     NamePanel.Visible = ColorPickerOpen
-
+    NPCPicker.Visible = false
     if ColorPickerOpen then
-        ViewPanel.Visible = false
-        SpeedPanel.Visible = false
-        JumpPanel.Visible = false
-        SpeedPanelOpen = false
-        JumpPanelOpen = false
-
-        local H, S, V = ESPColor:ToHSV()
-
-        Hue = H
-        Saturation = S
-        Value = V
-
+        ViewPanel.Visible, SpeedPanel.Visible, JumpPanel.Visible = false, false, false
+        SpeedPanelOpen, JumpPanelOpen = false, false
+        Hue, Saturation, Value = ESPColor:ToHSV()
         UpdatePicker()
-
-        local NH, NS, NV = NameColor:ToHSV()
-
-        NameHue = NH
-        NameSaturation = NS
-        NameValue = NV
-
+        NameHue, NameSaturation, NameValue = NameColor:ToHSV()
         UpdateNamePicker()
+    end
+end)
+
+NPCColorButton.MouseButton1Click:Connect(function()
+    NPCColorPickerOpen = not NPCColorPickerOpen
+    ColorPickerOpen = false
+    NPCPicker.Visible = NPCColorPickerOpen
+    Picker.Visible, NamePanel.Visible = false, false
+    if NPCColorPickerOpen then
+        ViewPanel.Visible, SpeedPanel.Visible, JumpPanel.Visible = false, false, false
+        SpeedPanelOpen, JumpPanelOpen = false, false
+        NPCHue, NPCSaturation, NPCValue = NPCColor:ToHSV()
+        UpdateNPCPicker()
     end
 end)
 
 ApplyButton.MouseButton1Click:Connect(function()
     ColorPickerOpen = false
-    Picker.Visible = false
-    NamePanel.Visible = false
+    Picker.Visible, NamePanel.Visible = false, false
+end)
+
+NPCApplyButton.MouseButton1Click:Connect(function()
+    NPCColorPickerOpen = false
+    NPCPicker.Visible = false
 end)
 
 local function AddESP(TargetPlayer)
-    if TargetPlayer == Player then
-        return
-    end
-
-    if ESPHighlights[TargetPlayer] then
-        return
-    end
-
+    if TargetPlayer == Player then return end
     local Character = TargetPlayer.Character
+    if not Character then return end
 
-    if not Character then
-        return
+    local Highlight = ESPHighlights[TargetPlayer]
+    if not Highlight or not Highlight.Parent then
+        pcall(function()
+            local h = Instance.new("Highlight")
+            h.Name = "PlayerESP"
+            h.Adornee = Character
+            h.FillColor = ESPColor
+            h.OutlineColor = ESPColor
+            h.FillTransparency = 0.75
+            h.OutlineTransparency = 0
+            h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+            h.Parent = ESPFolder
+            ESPHighlights[TargetPlayer] = h
+        end)
+    else
+        Highlight.Adornee = Character
     end
-
-    local Highlight = Instance.new("Highlight")
-
-    Highlight.Name = "PlayerESP"
-    Highlight.Adornee = Character
-    Highlight.FillColor = ESPColor
-    Highlight.OutlineColor = ESPColor
-    Highlight.FillTransparency = 0.75
-    Highlight.OutlineTransparency = 0
-    Highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-    Highlight.Parent = Gui
-
-    ESPHighlights[TargetPlayer] = Highlight
-
     AddNameTag(TargetPlayer)
 end
 
 local function RemoveESP(TargetPlayer)
     local Highlight = ESPHighlights[TargetPlayer]
-
-    if Highlight then
-        Highlight:Destroy()
-        ESPHighlights[TargetPlayer] = nil
-    end
-
+    if Highlight then Highlight:Destroy(); ESPHighlights[TargetPlayer] = nil end
     RemoveNameTag(TargetPlayer)
 end
 
 local function UpdateAllESP()
     if not ESPEnabled then
-        for TargetPlayer, Highlight in pairs(ESPHighlights) do
-            if Highlight then
-                Highlight:Destroy()
-            end
-
-            ESPHighlights[TargetPlayer] = nil
-        end
-
-        for TargetPlayer, Billboard in pairs(PlayerNames) do
-            if Billboard then
-                Billboard:Destroy()
-            end
-
-            PlayerNames[TargetPlayer] = nil
-        end
-
+        for p, h in pairs(ESPHighlights) do if h then h:Destroy() end; ESPHighlights[p] = nil end
+        for p, b in pairs(PlayerNames) do if b then b:Destroy() end; PlayerNames[p] = nil end
         return
     end
-
     for _, TargetPlayer in ipairs(Players:GetPlayers()) do
-        if TargetPlayer ~= Player then
-            AddESP(TargetPlayer)
-        end
+        if TargetPlayer ~= Player then AddESP(TargetPlayer) end
     end
-
     UpdateNameTags()
 end
 
 ESPButton.MouseButton1Click:Connect(function()
     ESPEnabled = not ESPEnabled
+    ESPButton.Text = ESPEnabled and "ĐỊNH VỊ: BẬT" or "ĐỊNH VỊ: TẮT"
+    ESPButton.BackgroundColor3 = ESPEnabled and Color3.fromRGB(16, 128, 55) or Color3.fromRGB(30, 30, 30)
+    UpdateAllESP()
+end)
 
-    if ESPEnabled then
-        ESPButton.Text = "ĐỊNH VỊ: BẬT"
-        ESPButton.BackgroundColor3 = Color3.fromRGB(16, 128, 55)
+NPCESPButton.MouseButton1Click:Connect(function()
+    NPCESPEnabled = not NPCESPEnabled
+    NPCESPButton.Text = NPCESPEnabled and "ĐỊNH VỊ NPC: BẬT" or "ĐỊNH VỊ NPC: TẮT"
+    NPCESPButton.BackgroundColor3 = NPCESPEnabled and Color3.fromRGB(16, 128, 55) or Color3.fromRGB(30, 30, 30)
+    if NPCESPEnabled then ScanNPCESPAsync() else ClearNPCESP() end
+end)
 
-        UpdateAllESP()
-    else
-        ESPButton.Text = "ĐỊNH VỊ: TẮT"
-        ESPButton.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-
-        UpdateAllESP()
-    end
+NoclipButton.MouseButton1Click:Connect(function()
+    NoclipEnabled = not NoclipEnabled
+    NoclipButton.Text = NoclipEnabled and "NOCLIP: BẬT" or "NOCLIP: TẮT"
+    NoclipButton.BackgroundColor3 = NoclipEnabled and Color3.fromRGB(16, 128, 55) or Color3.fromRGB(30, 30, 30)
+    if NoclipEnabled then ApplyNoclip() else RestoreNoclip() end
 end)
 
 NameToggle.MouseButton1Click:Connect(function()
     NameEnabled = not NameEnabled
-
-    if NameEnabled then
-        NameToggle.Text = "TÊN: BẬT"
-        NameToggle.BackgroundColor3 = Color3.fromRGB(16, 128, 55)
-    else
-        NameToggle.Text = "TÊN: TẮT"
-        NameToggle.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-    end
-
+    NameToggle.Text = NameEnabled and "TÊN: BẬT" or "TÊN: TẮT"
+    NameToggle.BackgroundColor3 = NameEnabled and Color3.fromRGB(16, 128, 55) or Color3.fromRGB(30, 30, 30)
     UpdateNameTags()
 end)
 
 NameSizeBox.FocusLost:Connect(function()
     local Number = tonumber(NameSizeBox.Text)
-
     if Number then
         NameSize = math.clamp(Number, 1, 100)
         NameSizeBox.Text = tostring(NameSize)
-
-        NameSizeProgress.Size = UDim2.new(
-            NameSize / 100,
-            0,
-            1,
-            0
-        )
-
+        NameSizeProgress.Size = UDim2.new(NameSize / 100, 0, 1, 0)
         UpdateNameTags()
     else
         NameSizeBox.Text = tostring(NameSize)
@@ -1381,86 +1463,36 @@ NameSizeBox.FocusLost:Connect(function()
 end)
 
 NameSizeSlider.MouseButton1Click:Connect(function()
-    local MousePosition = UIS:GetMouseLocation()
-
-    local Percent = math.clamp(
-        (MousePosition.X - NameSizeSlider.AbsolutePosition.X)
-        / NameSizeSlider.AbsoluteSize.X,
-        0,
-        1
-    )
-
+    local Percent = math.clamp((UIS:GetMouseLocation().X - NameSizeSlider.AbsolutePosition.X) / NameSizeSlider.AbsoluteSize.X, 0, 1)
     NameSize = math.max(1, math.floor(Percent * 100))
     NameSizeBox.Text = tostring(NameSize)
-
-    NameSizeProgress.Size = UDim2.new(
-        Percent,
-        0,
-        1,
-        0
-    )
-
+    NameSizeProgress.Size = UDim2.new(Percent, 0, 1, 0)
     UpdateNameTags()
 end)
 
 NameReset.MouseButton1Click:Connect(function()
     NameSize = DefaultNameSize
     NameSizeBox.Text = tostring(NameSize)
-
-    NameSizeProgress.Size = UDim2.new(
-        NameSize / 100,
-        0,
-        1,
-        0
-    )
-
+    NameSizeProgress.Size = UDim2.new(NameSize / 100, 0, 1, 0)
     UpdateNameTags()
 end)
 
 local function TeleportFreecamToPlayer(TargetPlayer)
-    if not Active then
-        return
-    end
-
-    local Character = TargetPlayer.Character
-
-    if not Character then
-        return
-    end
-
-    local Root = Character:FindFirstChild("HumanoidRootPart")
-
-    if not Root then
-        return
-    end
-
+    if not Active then return end
+    local Root = TargetPlayer.Character and TargetPlayer.Character:FindFirstChild("HumanoidRootPart")
+    if not Root then return end
     CamPosition = Root.Position
-
-    Camera.CFrame =
-        CFrame.new(CamPosition) *
-        CFrame.Angles(RotationY, RotationX, 0)
+    Camera.CFrame = CFrame.new(CamPosition) * CFrame.Angles(RotationY, RotationX, 0)
 end
 
 local function RemovePlayerButton(TargetPlayer)
     local Button = PlayerButtons[TargetPlayer]
-
-    if Button then
-        Button:Destroy()
-        PlayerButtons[TargetPlayer] = nil
-    end
+    if Button then Button:Destroy(); PlayerButtons[TargetPlayer] = nil end
 end
 
 local function AddPlayerButton(TargetPlayer)
-    if TargetPlayer == Player then
-        return
-    end
-
-    if PlayerButtons[TargetPlayer] then
-        return
-    end
-
+    if TargetPlayer == Player or PlayerButtons[TargetPlayer] then return end
     local Button = Instance.new("TextButton")
-
     Button.Name = "Player_" .. TargetPlayer.UserId
     Button.Size = UDim2.new(1, -4, 0, 38)
     Button.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
@@ -1472,53 +1504,32 @@ local function AddPlayerButton(TargetPlayer)
     Button.TextXAlignment = Enum.TextXAlignment.Left
     Button.ZIndex = 32
     Button.Parent = PlayerScroll
-
     Instance.new("UICorner", Button).CornerRadius = UDim.new(0, 6)
-
     local Padding = Instance.new("UIPadding")
     Padding.PaddingLeft = UDim.new(0, 10)
     Padding.Parent = Button
-
-    Button.MouseButton1Click:Connect(function()
-        TeleportFreecamToPlayer(TargetPlayer)
-    end)
-
+    Button.MouseButton1Click:Connect(function() TeleportFreecamToPlayer(TargetPlayer) end)
     PlayerButtons[TargetPlayer] = Button
 end
 
 local function UpdatePlayerList()
-    for TargetPlayer, Button in pairs(PlayerButtons) do
-        if not TargetPlayer.Parent then
-            if Button then
-                Button:Destroy()
-            end
-
-            PlayerButtons[TargetPlayer] = nil
-        end
+    for p, b in pairs(PlayerButtons) do
+        if not p.Parent then if b then b:Destroy() end; PlayerButtons[p] = nil end
     end
-
-    for _, TargetPlayer in ipairs(Players:GetPlayers()) do
-        if TargetPlayer ~= Player then
-            AddPlayerButton(TargetPlayer)
-        end
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= Player then AddPlayerButton(p) end
     end
 end
 
-for _, TargetPlayer in ipairs(Players:GetPlayers()) do
-    if TargetPlayer ~= Player then
-        AddPlayerButton(TargetPlayer)
-    end
+for _, p in ipairs(Players:GetPlayers()) do
+    if p ~= Player then AddPlayerButton(p) end
 end
 
 Players.PlayerAdded:Connect(function(TargetPlayer)
     AddPlayerButton(TargetPlayer)
-
     TargetPlayer.CharacterAdded:Connect(function()
         task.wait(0.5)
-
-        if ESPEnabled then
-            AddESP(TargetPlayer)
-        end
+        if ESPEnabled then AddESP(TargetPlayer) end
     end)
 end)
 
@@ -1529,41 +1540,23 @@ Players.PlayerRemoving:Connect(function(TargetPlayer)
 end)
 
 ViewButton.MouseButton1Click:Connect(function()
-    if Hidden then
-        return
-    end
-
+    if Hidden then return end
     ViewPanel.Visible = not ViewPanel.Visible
-
     if ViewPanel.Visible then
-        Picker.Visible = false
-        NamePanel.Visible = false
-        ColorPickerOpen = false
-        SpeedPanel.Visible = false
-        JumpPanel.Visible = false
-        SpeedPanelOpen = false
-        JumpPanelOpen = false
-
+        Picker.Visible, NPCPicker.Visible, NamePanel.Visible = false, false, false
+        ColorPickerOpen, NPCColorPickerOpen = false, false
+        SpeedPanel.Visible, JumpPanel.Visible = false, false
+        SpeedPanelOpen, JumpPanelOpen = false, false
         UpdatePlayerList()
     end
 end)
 
 local function UpdateFOV(Value)
     Value = math.clamp(math.floor(Value), 1, 120)
-
     FOV = Value
     Camera.FieldOfView = FOV
-
     FOVBox.Text = "FOV: " .. FOV
-
-    local Percent = math.clamp((FOV - 30) / 90, 0, 1)
-
-    FOVProgress.Size = UDim2.new(
-        Percent,
-        0,
-        1,
-        0
-    )
+    FOVProgress.Size = UDim2.new(math.clamp((FOV - 30) / 90, 0, 1), 0, 1, 0)
 end
 
 FOVBox.Focused:Connect(function()
@@ -1574,457 +1567,201 @@ end)
 
 FOVBox.FocusLost:Connect(function()
     local Number = tonumber(FOVBox.Text)
-
-    if Number then
-        UpdateFOV(Number)
-    else
-        FOVBox.Text = "FOV: " .. FOV
-    end
-
+    if Number then UpdateFOV(Number) else FOVBox.Text = "FOV: " .. FOV end
     FOVBox.BackgroundTransparency = 1
 end)
 
+local TouchLookInput = nil
+local RightMouseDragging = false
+
 Status.MouseButton1Click:Connect(function()
     Active = not Active
-
     if Active then
         Status.Text = "TRẠNG THÁI: BẬT"
         Status.BackgroundColor3 = Color3.fromRGB(16, 128, 55)
-
         SavedType = Camera.CameraType
         SavedSubject = Camera.CameraSubject
         CamPosition = Camera.CFrame.Position
-
-        local X, Y, Z = Camera.CFrame:ToOrientation()
-
-        RotationX = Y
-        RotationY = X
-
+        local X, Y = Camera.CFrame:ToOrientation()
+        RotationX, RotationY = Y, X
         Camera.CameraType = Enum.CameraType.Scriptable
-
         SetAnchor(true)
         SetJumpVisible(false)
-
         UpDown.Visible = true
+        if ESPEnabled then UpdateAllESP() end
     else
         Status.Text = "TRẠNG THÁI: TẮT"
         Status.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-
+        RightMouseDragging, TouchLookInput = false, nil
+        UIS.MouseBehavior = Enum.MouseBehavior.Default
         Camera.CameraType = SavedType or Enum.CameraType.Custom
         Camera.CameraSubject = SavedSubject
-
         SetAnchor(false)
-
-        Up = false
-        Down = false
-
+        Up, Down = false, false
         UpDown.Visible = false
-
         SetJumpVisible(true)
     end
 end)
 
 SpeedButton.MouseButton1Click:Connect(function()
     SpeedIndex += 1
-
-    if SpeedIndex > #Speeds then
-        SpeedIndex = 1
-    end
-
+    if SpeedIndex > #Speeds then SpeedIndex = 1 end
     Speed = Speeds[SpeedIndex]
-
     SpeedButton.Text = "TỐC ĐỘ: " .. Speed .. "x"
 end)
 
 FOVSlider.MouseButton1Click:Connect(function()
-    local MousePosition = UIS:GetMouseLocation()
-
-    local Percent = math.clamp(
-        (MousePosition.X - FOVSlider.AbsolutePosition.X)
-        / FOVSlider.AbsoluteSize.X,
-        0,
-        1
-    )
-
-    UpdateFOV(
-        math.floor(30 + Percent * 90)
-    )
+    local Percent = math.clamp((UIS:GetMouseLocation().X - FOVSlider.AbsolutePosition.X) / FOVSlider.AbsoluteSize.X, 0, 1)
+    UpdateFOV(math.floor(30 + Percent * 90))
 end)
 
-UpButton.MouseButton1Down:Connect(function()
-    Up = true
-end)
+UpButton.MouseButton1Down:Connect(function() Up = true end)
+UpButton.MouseButton1Up:Connect(function() Up = false end)
+UpButton.MouseLeave:Connect(function() Up = false end)
+DownButton.MouseButton1Down:Connect(function() Down = true end)
+DownButton.MouseButton1Up:Connect(function() Down = false end)
+DownButton.MouseLeave:Connect(function() Down = false end)
 
-UpButton.MouseButton1Up:Connect(function()
-    Up = false
-end)
-
-DownButton.MouseButton1Down:Connect(function()
-    Down = true
-end)
-
-DownButton.MouseButton1Up:Connect(function()
-    Down = false
-end)
-
-UpButton.MouseLeave:Connect(function()
-    Up = false
-end)
-
-DownButton.MouseLeave:Connect(function()
-    Down = false
-end)
-
-UIS.InputBegan:Connect(function(Input, GameProcessed)
-    if not Active then
-        return
-    end
-
-    if Input.UserInputType ~= Enum.UserInputType.Keyboard then
-        return
-    end
-
-    if Input.KeyCode == Enum.KeyCode.Space then
-        Up = true
-    elseif Input.KeyCode == Enum.KeyCode.Z then
-        Down = true
-    end
+UIS.InputBegan:Connect(function(Input)
+    if not Active or Input.UserInputType ~= Enum.UserInputType.Keyboard then return end
+    if Input.KeyCode == Enum.KeyCode.Space then Up = true
+    elseif Input.KeyCode == Enum.KeyCode.Z then Down = true end
 end)
 
 UIS.InputEnded:Connect(function(Input)
-    if Input.UserInputType ~= Enum.UserInputType.Keyboard then
-        return
-    end
-
-    if Input.KeyCode == Enum.KeyCode.Space then
-        Up = false
-    elseif Input.KeyCode == Enum.KeyCode.Z then
-        Down = false
-    end
+    if not Active or Input.UserInputType ~= Enum.UserInputType.Keyboard then return end
+    if Input.KeyCode == Enum.KeyCode.Space then Up = false
+    elseif Input.KeyCode == Enum.KeyCode.Z then Down = false end
 end)
 
 Teleport.MouseButton1Click:Connect(function()
     local Root = GetRoot()
-
-    if not Root then
-        return
-    end
-
+    if not Root then return end
     local WasAnchored = Root.Anchored
-
     Root.Anchored = false
     Root.CFrame = CFrame.new(Camera.CFrame.Position)
-
-    if WasAnchored then
-        Root.Anchored = true
-    end
+    if WasAnchored then Root.Anchored = true end
 end)
 
-local function TeleportVoid()
-    local Root = GetRoot()
-
-    if not Root then
-        return
-    end
-
-    Root.Anchored = false
-    Root.CFrame = CFrame.new(
-        Root.Position.X,
-        -1000,
-        Root.Position.Z
-    )
-end
-
 VoidButton.MouseButton1Click:Connect(function()
-    TeleportVoid()
+    local Root = GetRoot()
+    if not Root then return end
+    Root.Anchored = false
+    Root.CFrame = CFrame.new(Root.Position.X, -1000, Root.Position.Z)
 end)
 
 local function ActivateAutoVoid()
-    if not AutoVoid then
-        return
-    end
-
+    if not AutoVoid then return end
     local Character = Player.Character
-
-    if not Character then
-        return
-    end
-
-    local Root = Character:FindFirstChild("HumanoidRootPart")
-
-    if not Root then
-        return
-    end
-
+    local Root = Character and Character:FindFirstChild("HumanoidRootPart")
+    if not Root then return end
     Root.Anchored = false
-
     for _, Part in ipairs(Character:GetDescendants()) do
-        if Part:IsA("BasePart") then
-            Part.CanCollide = false
-        end
+        if Part:IsA("BasePart") then Part.CanCollide = false end
     end
-
     Root.AssemblyLinearVelocity = Vector3.new(0, -100000, 0)
-
     task.spawn(function()
         local StartTime = os.clock()
-
-        while AutoVoid
-            and Player.Character == Character
-            and os.clock() - StartTime < 2 do
-
+        while AutoVoid and Player.Character == Character and os.clock() - StartTime < 2 do
             if Root and Root.Parent then
                 Root.CanCollide = false
                 Root.AssemblyLinearVelocity = Vector3.new(0, -100000, 0)
                 Root.CFrame = Root.CFrame + Vector3.new(0, -500 * 60 * task.wait(), 0)
-            else
-                break
-            end
+            else break end
         end
     end)
 end
 
 AutoVoidButton.MouseButton1Click:Connect(function()
     AutoVoid = not AutoVoid
-
-    if AutoVoid then
-        AutoVoidButton.Text = "AUTO VOID: BẬT"
-        AutoVoidButton.BackgroundColor3 = Color3.fromRGB(16, 128, 55)
-    else
-        AutoVoidButton.Text = "AUTO VOID: TẮT"
-        AutoVoidButton.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-    end
+    AutoVoidButton.Text = AutoVoid and "AUTO VOID: BẬT" or "AUTO VOID: TẮT"
+    AutoVoidButton.BackgroundColor3 = AutoVoid and Color3.fromRGB(16, 128, 55) or Color3.fromRGB(30, 30, 30)
 end)
 
 local function SetupAutoVoid(Character)
     local Humanoid = Character:WaitForChild("Humanoid", 10)
-
-    if not Humanoid then
-        return
-    end
-
+    if not Humanoid then return end
     Humanoid.Died:Connect(function()
-        if AutoVoid then
-            task.defer(ActivateAutoVoid)
-        end
+        if AutoVoid then task.defer(ActivateAutoVoid) end
     end)
 end
 
 WalkSpeedMenuButton.MouseButton1Click:Connect(function()
     SpeedPanelOpen = not SpeedPanelOpen
     JumpPanelOpen = false
-
     SpeedPanel.Visible = SpeedPanelOpen
-    JumpPanel.Visible = false
-    Picker.Visible = false
-    NamePanel.Visible = false
-    ViewPanel.Visible = false
-
-    ColorPickerOpen = false
+    JumpPanel.Visible, Picker.Visible, NPCPicker.Visible, NamePanel.Visible, ViewPanel.Visible = false, false, false, false, false
+    ColorPickerOpen, NPCColorPickerOpen = false, false
 end)
 
 JumpMenuButton.MouseButton1Click:Connect(function()
     JumpPanelOpen = not JumpPanelOpen
     SpeedPanelOpen = false
-
     JumpPanel.Visible = JumpPanelOpen
-    SpeedPanel.Visible = false
-    Picker.Visible = false
-    NamePanel.Visible = false
-    ViewPanel.Visible = false
-
-    ColorPickerOpen = false
+    SpeedPanel.Visible, Picker.Visible, NPCPicker.Visible, NamePanel.Visible, ViewPanel.Visible = false, false, false, false, false
+    ColorPickerOpen, NPCColorPickerOpen = false, false
 end)
 
-local function UpdateSpeedSlider()
-    local Number = tonumber(SpeedValueBox.Text)
-
-    if not Number then
-        return
-    end
-
-    Number = math.max(0, Number)
-    WalkSpeedValue = Number
-    SpeedValueBox.Text = tostring(Number)
-
-    SpeedProgress.Size = UDim2.new(
-        math.clamp(Number / 10000, 0, 1),
-        0,
-        1,
-        0
-    )
-end
-
 SpeedSlider.MouseButton1Click:Connect(function()
-    local MousePosition = UIS:GetMouseLocation()
-
-    local Percent = math.clamp(
-        (MousePosition.X - SpeedSlider.AbsolutePosition.X)
-        / SpeedSlider.AbsoluteSize.X,
-        0,
-        1
-    )
-
+    local Percent = math.clamp((UIS:GetMouseLocation().X - SpeedSlider.AbsolutePosition.X) / SpeedSlider.AbsoluteSize.X, 0, 1)
     WalkSpeedValue = math.floor(Percent * 10000)
     SpeedValueBox.Text = tostring(WalkSpeedValue)
-
-    SpeedProgress.Size = UDim2.new(
-        Percent,
-        0,
-        1,
-        0
-    )
+    SpeedProgress.Size = UDim2.new(Percent, 0, 1, 0)
 end)
 
 SpeedValueBox.FocusLost:Connect(function()
     local Number = tonumber(SpeedValueBox.Text)
-
     if Number then
         WalkSpeedValue = math.max(0, Number)
         SpeedValueBox.Text = tostring(WalkSpeedValue)
-
-        SpeedProgress.Size = UDim2.new(
-            math.clamp(WalkSpeedValue / 10000, 0, 1),
-            0,
-            1,
-            0
-        )
-    else
-        SpeedValueBox.Text = tostring(WalkSpeedValue)
-    end
+        SpeedProgress.Size = UDim2.new(math.clamp(WalkSpeedValue / 10000, 0, 1), 0, 1, 0)
+    else SpeedValueBox.Text = tostring(WalkSpeedValue) end
 end)
 
 SpeedApply.MouseButton1Click:Connect(function()
     local Number = tonumber(SpeedValueBox.Text)
-
-    if Number then
-        WalkSpeedApplied = math.max(0, Number)
-        WalkSpeedValue = WalkSpeedApplied
-        SpeedValueBox.Text = tostring(WalkSpeedApplied)
-
-        ApplyCharacterStats()
-    end
+    if Number then WalkSpeedApplied = math.max(0, Number); WalkSpeedValue = WalkSpeedApplied; SpeedValueBox.Text = tostring(WalkSpeedApplied); ApplyCharacterStats() end
 end)
 
 SpeedReset.MouseButton1Click:Connect(function()
-    WalkSpeedApplied = 16
-    WalkSpeedValue = 16
-    SpeedValueBox.Text = "16"
-
-    SpeedProgress.Size = UDim2.new(
-        16 / 10000,
-        0,
-        1,
-        0
-    )
-
-    ApplyCharacterStats()
+    WalkSpeedApplied, WalkSpeedValue = 16, 16; SpeedValueBox.Text = "16"; SpeedProgress.Size = UDim2.new(16 / 10000, 0, 1, 0); ApplyCharacterStats()
 end)
 
-local function UpdateJumpSlider()
-    local Number = tonumber(JumpValueBox.Text)
-
-    if not Number then
-        return
-    end
-
-    Number = math.max(0, Number)
-    JumpPowerValue = Number
-    JumpValueBox.Text = tostring(Number)
-
-    JumpProgress.Size = UDim2.new(
-        math.clamp(Number / 1000, 0, 1),
-        0,
-        1,
-        0
-    )
-end
-
 JumpSlider.MouseButton1Click:Connect(function()
-    local MousePosition = UIS:GetMouseLocation()
-
-    local Percent = math.clamp(
-        (MousePosition.X - JumpSlider.AbsolutePosition.X)
-        / JumpSlider.AbsoluteSize.X,
-        0,
-        1
-    )
-
+    local Percent = math.clamp((UIS:GetMouseLocation().X - JumpSlider.AbsolutePosition.X) / JumpSlider.AbsoluteSize.X, 0, 1)
     JumpPowerValue = math.floor(Percent * 1000)
     JumpValueBox.Text = tostring(JumpPowerValue)
-
-    JumpProgress.Size = UDim2.new(
-        Percent,
-        0,
-        1,
-        0
-    )
+    JumpProgress.Size = UDim2.new(Percent, 0, 1, 0)
 end)
 
 JumpValueBox.FocusLost:Connect(function()
     local Number = tonumber(JumpValueBox.Text)
-
     if Number then
         JumpPowerValue = math.max(0, Number)
         JumpValueBox.Text = tostring(JumpPowerValue)
-
-        JumpProgress.Size = UDim2.new(
-            math.clamp(JumpPowerValue / 1000, 0, 1),
-            0,
-            1,
-            0
-        )
-    else
-        JumpValueBox.Text = tostring(JumpPowerValue)
-    end
+        JumpProgress.Size = UDim2.new(math.clamp(JumpPowerValue / 1000, 0, 1), 0, 1, 0)
+    else JumpValueBox.Text = tostring(JumpPowerValue) end
 end)
 
 JumpApply.MouseButton1Click:Connect(function()
     local Number = tonumber(JumpValueBox.Text)
-
-    if Number then
-        JumpPowerApplied = math.max(0, Number)
-        JumpPowerValue = JumpPowerApplied
-        JumpValueBox.Text = tostring(JumpPowerApplied)
-
-        ApplyCharacterStats()
-    end
+    if Number then JumpPowerApplied = math.max(0, Number); JumpPowerValue = JumpPowerApplied; JumpValueBox.Text = tostring(JumpPowerApplied); ApplyCharacterStats() end
 end)
 
 JumpReset.MouseButton1Click:Connect(function()
-    JumpPowerApplied = 50
-    JumpPowerValue = 50
-    JumpValueBox.Text = "50"
-
-    JumpProgress.Size = UDim2.new(
-        50 / 1000,
-        0,
-        1,
-        0
-    )
-
-    ApplyCharacterStats()
+    JumpPowerApplied, JumpPowerValue = 50, 50; JumpValueBox.Text = "50"; JumpProgress.Size = UDim2.new(50 / 1000, 0, 1, 0); ApplyCharacterStats()
 end)
 
 JumpButton.MouseButton1Click:Connect(function()
     InfiniteJump = not InfiniteJump
-
-    if InfiniteJump then
-        JumpButton.Text = "JUMP: BẬT"
-        JumpButton.BackgroundColor3 = Color3.fromRGB(16, 128, 55)
-    else
-        JumpButton.Text = "JUMP: TẮT"
-        JumpButton.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-    end
+    JumpButton.Text = InfiniteJump and "JUMP: BẬT" or "JUMP: TẮT"
+    JumpButton.BackgroundColor3 = InfiniteJump and Color3.fromRGB(16, 128, 55) or Color3.fromRGB(30, 30, 30)
 end)
 
 UIS.JumpRequest:Connect(function()
     if InfiniteJump then
         local Humanoid = GetHumanoid()
-
-        if Humanoid then
-            Humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
-        end
+        if Humanoid then Humanoid:ChangeState(Enum.HumanoidStateType.Jumping) end
     end
 end)
 
@@ -2036,192 +1773,135 @@ end
 local function UpdateHiddenState()
     Main.Visible = not Hidden
     ShowCircle.Visible = Hidden
-
     if Hidden then
-        ColorPickerOpen = false
-        Picker.Visible = false
-        NamePanel.Visible = false
-        ViewPanel.Visible = false
-
-        SpeedPanelOpen = false
-        JumpPanelOpen = false
-        SpeedPanel.Visible = false
-        JumpPanel.Visible = false
+        ColorPickerOpen, NPCColorPickerOpen = false, false
+        Picker.Visible, NPCPicker.Visible, NamePanel.Visible, ViewPanel.Visible = false, false, false, false
+        SpeedPanelOpen, JumpPanelOpen = false, false
+        SpeedPanel.Visible, JumpPanel.Visible = false, false
     end
-
-    if Active then
-        UpDown.Visible = true
-        SetJumpVisible(false)
-    else
-        UpDown.Visible = false
-        SetJumpVisible(true)
-    end
+    UpDown.Visible = Active
+    SetJumpVisible(not Active)
 end
 
 local function ToggleMenu()
     Hidden = not Hidden
-
     UpdateHiddenState()
 end
 
+local function DestroyMenuAndReset()
+    Active, Up, Down, Hidden = false, false, false, false
+    RightMouseDragging, TouchLookInput = false, nil
+    UIS.MouseBehavior = Enum.MouseBehavior.Default
+    Camera.CameraType = SavedType or Enum.CameraType.Custom
+    Camera.CameraSubject = SavedSubject
+    SetAnchor(false)
+    SetJumpVisible(true)
+    NoclipEnabled = false
+    RestoreNoclip()
+    ESPEnabled = false
+    UpdateAllESP()
+    NPCESPEnabled = false
+    ClearNPCESP()
+    AutoVoid = false
+    WalkSpeedValue, WalkSpeedApplied, JumpPowerValue, JumpPowerApplied, InfiniteJump = 16, 16, 50, 50, false
+    ApplyCharacterStats()
+    if ESPFolder then ESPFolder:Destroy() end
+    if Gui then Gui:Destroy() end
+end
+
 Hide.MouseButton1Click:Connect(ToggleMenu)
-Dot.MouseButton1Click:Connect(ToggleMenu)
+Dot.MouseButton1Click:Connect(DestroyMenuAndReset)
 ShowCircle.MouseButton1Click:Connect(ToggleMenu)
 
-local TouchLookInput = nil
-
 UIS.InputBegan:Connect(function(Input)
-    if not Active then
-        return
-    end
-
-    if Input.UserInputType == Enum.UserInputType.Touch then
-        local Position = Input.Position
-        local CameraViewport = Camera.ViewportSize
-
-        if Position.X > CameraViewport.X * 0.35 then
-            TouchLookInput = Input
-        end
+    if not Active then return end
+    if Input.UserInputType == Enum.UserInputType.MouseButton2 then
+        RightMouseDragging = true
+        UIS.MouseBehavior = Enum.MouseBehavior.LockCurrentPosition
+    elseif Input.UserInputType == Enum.UserInputType.Touch then
+        if Input.Position.X > Camera.ViewportSize.X * 0.35 then TouchLookInput = Input end
     end
 end)
 
 UIS.InputChanged:Connect(function(Input)
-    if not Active then
-        return
-    end
-
-    if Input.UserInputType == Enum.UserInputType.MouseMovement then
-        local Sensitivity = 0.005
-
-        RotationX -= Input.Delta.X * Sensitivity
-        RotationY -= Input.Delta.Y * Sensitivity
-
-        RotationY = math.clamp(
-            RotationY,
-            -math.rad(80),
-            math.rad(80)
-        )
-    elseif Input.UserInputType == Enum.UserInputType.Touch
-        and TouchLookInput == Input then
-
-        local Sensitivity = 0.005
-
-        RotationX -= Input.Delta.X * Sensitivity
-        RotationY -= Input.Delta.Y * Sensitivity
-
-        RotationY = math.clamp(
-            RotationY,
-            -math.rad(80),
-            math.rad(80)
-        )
+    if Active and Input.UserInputType == Enum.UserInputType.Touch and TouchLookInput == Input then
+        RotationX -= Input.Delta.X * 0.005
+        RotationY = math.clamp(RotationY - Input.Delta.Y * 0.005, -math.rad(80), math.rad(80))
     end
 end)
 
 UIS.InputEnded:Connect(function(Input)
-    if Input == TouchLookInput then
+    if Input.UserInputType == Enum.UserInputType.MouseButton2 then
+        RightMouseDragging = false
+        UIS.MouseBehavior = Enum.MouseBehavior.Default
+    elseif Input == TouchLookInput then
         TouchLookInput = nil
     end
 end)
 
+RunService.Stepped:Connect(function()
+    if NoclipEnabled and not AutoVoid then ApplyNoclip() end
+end)
+
+local LastNPCRefresh = 0
+local LastPlayerRefresh = 0
+
 RunService.RenderStepped:Connect(function(DeltaTime)
-    if not Active then
-        return
+    local now = os.clock()
+    if NPCESPEnabled and now - LastNPCRefresh >= 2.5 then
+        LastNPCRefresh = now
+        ScanNPCESPAsync()
+    end
+    if ESPEnabled and Active and now - LastPlayerRefresh >= 1.5 then
+        LastPlayerRefresh = now
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= Player and p.Character then
+                local hl = ESPHighlights[p]
+                local nm = PlayerNames[p]
+                if not hl or not hl.Parent or hl.Adornee ~= p.Character or not nm or not nm.Parent then
+                    AddESP(p)
+                end
+            end
+        end
+        UpdateNameTags()
+    end
+
+    if not Active then return end
+    if RightMouseDragging then
+        local Delta = UIS:GetMouseDelta()
+        RotationX -= Delta.X * 0.005
+        RotationY = math.clamp(RotationY - Delta.Y * 0.005, -math.rad(80), math.rad(80))
     end
 
     Camera.FieldOfView = FOV
-
-    local Rotation =
-        CFrame.Angles(0, RotationX, 0) *
-        CFrame.Angles(RotationY, 0, 0)
-
-    local Character = Player.Character
-    local Humanoid = Character and Character:FindFirstChildOfClass("Humanoid")
-
-    if Humanoid then
-        local Move = Humanoid.MoveDirection
-
-        if Move.Magnitude > 0 then
-            local Forward = Camera.CFrame.LookVector
-            local Right = Camera.CFrame.RightVector
-
-            local FlatForward = Vector3.new(
-                Forward.X,
-                0,
-                Forward.Z
-            )
-
-            local FlatRight = Vector3.new(
-                Right.X,
-                0,
-                Right.Z
-            )
-
-            if FlatForward.Magnitude > 0 then
-                FlatForward = FlatForward.Unit
-            end
-
-            if FlatRight.Magnitude > 0 then
-                FlatRight = FlatRight.Unit
-            end
-
-            local ForwardInput = Move:Dot(FlatForward)
-            local SideInput = Move:Dot(FlatRight)
-
-            local FlyDirection =
-                FlatForward * ForwardInput +
-                FlatRight * SideInput
-
-            if FlyDirection.Magnitude > 0 then
-                CamPosition +=
-                    FlyDirection.Unit *
-                    Speed *
-                    60 *
-                    DeltaTime
-            end
-        end
+    local Rotation = CFrame.Angles(0, RotationX, 0) * CFrame.Angles(RotationY, 0, 0)
+    local Humanoid = GetHumanoid()
+    if Humanoid and Humanoid.MoveDirection.Magnitude > 0 then
+        local Forward = Vector3.new(Camera.CFrame.LookVector.X, 0, Camera.CFrame.LookVector.Z)
+        local Right = Vector3.new(Camera.CFrame.RightVector.X, 0, Camera.CFrame.RightVector.Z)
+        if Forward.Magnitude > 0 then Forward = Forward.Unit end
+        if Right.Magnitude > 0 then Right = Right.Unit end
+        local FlyDir = Forward * Humanoid.MoveDirection:Dot(Forward) + Right * Humanoid.MoveDirection:Dot(Right)
+        if FlyDir.Magnitude > 0 then CamPosition += FlyDir.Unit * Speed * 60 * DeltaTime end
     end
-
-    if Up then
-        CamPosition += Vector3.new(
-            0,
-            Speed * 60 * DeltaTime,
-            0
-        )
-    end
-
-    if Down then
-        CamPosition -= Vector3.new(
-            0,
-            Speed * 60 * DeltaTime,
-            0
-        )
-    end
-
-    Camera.CFrame =
-        CFrame.new(CamPosition) *
-        Rotation
+    if Up then CamPosition += Vector3.new(0, Speed * 60 * DeltaTime, 0) end
+    if Down then CamPosition -= Vector3.new(0, Speed * 60 * DeltaTime, 0) end
+    Camera.CFrame = CFrame.new(CamPosition) * Rotation
 end)
 
 Player.CharacterAdded:Connect(function(Character)
+    table.clear(NoclipSavedCollide)
     SetupAutoVoid(Character)
-
     task.wait(1)
-
     ApplyCharacterStats()
-
-    if Active then
-        SetAnchor(true)
-        SetJumpVisible(false)
-    else
-        SetJumpVisible(true)
-    end
-
-    if ESPEnabled then
-        task.wait(0.5)
-        UpdateAllESP()
-    end
+    if NoclipEnabled and not AutoVoid then ApplyNoclip() end
+    SetAnchor(Active)
+    SetJumpVisible(not Active)
+    if ESPEnabled then task.wait(0.5); UpdateAllESP() end
+    if NPCESPEnabled then ScanNPCESPAsync() end
 end)
 
 UpdatePicker()
+UpdateNPCPicker()
 UpdateNamePicker()
 UpdatePlayerList()
